@@ -82,6 +82,100 @@ function validateSnapshot(snapshot, id) {
   return entities.size;
 }
 
+function renderContext(host, beacon, onEdit, onRemove) {
+  const status = beacon ? `UUID: ${beacon.uuid}, Major: ${beacon.major}, Minor: ${beacon.minor}` : "No beacon";
+  const edit = node("button", "", beacon ? "Replace" : "Add beacon");
+  edit.addEventListener("click", onEdit);
+  host.replaceChildren(node("div", "", status), edit);
+  if (beacon) {
+    const remove = node("button", "", "Remove");
+    remove.addEventListener("click", onRemove);
+    host.append(remove);
+  }
+}
+
+function readBeaconForm(form) {
+  const uuid = form.elements.namedItem('uuid').value;
+  const major = form.elements.namedItem('major').value;
+  const minor = form.elements.namedItem('minor').value;
+
+  const uuidPattern = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+  const majorPattern = /^\d+$/;
+  const minorPattern = /^\d+$/;
+
+  form.elements.namedItem('uuid').setCustomValidity('');
+  form.elements.namedItem('major').setCustomValidity('');
+  form.elements.namedItem('minor').setCustomValidity('');
+
+  if (!uuidPattern.test(uuid)) {
+    form.elements.namedItem('uuid').setCustomValidity('Invalid UUID format');
+    form.reportValidity();
+    form.elements.namedItem('uuid').focus();
+    return null;
+  }
+
+  if (!majorPattern.test(major) || major < 0 || major > 65535) {
+    form.elements.namedItem('major').setCustomValidity('Major must be a number between 0 and 65535');
+    form.reportValidity();
+    form.elements.namedItem('major').focus();
+    return null;
+  }
+
+  if (!minorPattern.test(minor) || minor < 0 || minor > 65535) {
+    form.elements.namedItem('minor').setCustomValidity('Minor must be a number between 0 and 65535');
+    form.reportValidity();
+    form.elements.namedItem('minor').focus();
+    return null;
+  }
+
+  return {
+    uuid: uuid.toLowerCase(),
+    major: parseInt(major, 10),
+    minor: parseInt(minor, 10)
+  };
+}
+
+async function submitBeacon(send, op, areaId, revision, beacon) {
+  const fields = {
+    area_id: areaId,
+    expected_revision: revision
+  };
+
+  if (op === 'add' || op === 'replace') {
+    fields.beacon = beacon;
+  }
+
+  return await send(op, fields);
+}
+
+function confirmReplace(ask) {
+  return ask("Replace this beacon?");
+}
+
+function confirmRemove(ask) {
+  return ask("Remove this beacon association?");
+}
+
+function renderInstallationUuid(host, uuid, onCopy, onEdit) {
+  const input = node("input", "readonly");
+  input.value = uuid;
+  input.readOnly = true;
+  input.setAttribute("aria-label", "Installation UUID");
+  const copy = node("button", "", "Copy");
+  const edit = node("button", "", "Edit");
+  copy.addEventListener("click", () => onCopy(input));
+  edit.addEventListener("click", () => onEdit());
+  host.replaceChildren(node("h3", "", "Installation UUID"), input, copy, edit);
+}
+
+function initialBeaconUuid(defaultUuid, linked) {
+  if (linked) {
+    return linked.uuid;
+  } else {
+    return defaultUuid;
+  }
+}
+
 const template = document.createElement("template");
 template.innerHTML = `
   <style>
@@ -206,6 +300,30 @@ template.innerHTML = `
       nav button[aria-pressed="true"] { border-bottom: 3px solid ButtonText; }
       .art { color: CanvasText; }
     }
+    .beacon-actions, .beacon-actions form, .context-status, #reservations {
+      display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; min-width: 0;
+    }
+    .beacon-actions { padding: 1rem; border-top: 1px solid var(--line); }
+    .beacon-actions button, #reservations button, #retry-context {
+      border: 1px solid var(--line); border-radius: .65rem; background: var(--surface);
+    }
+    .beacon-actions button:hover { background: color-mix(in srgb, var(--violet) 15%, var(--surface)); }
+    .beacon-actions button:disabled { opacity: .55; cursor: wait; }
+    .beacon-actions input {
+      width: 100%; min-width: 0; padding: .75rem; min-height: 46px; font: inherit;
+      border-radius: .55rem; border: 1px solid var(--line); color: var(--ink);
+      background: var(--primary-background-color, #f5f6f8);
+    }
+    .beacon-actions input.readonly { flex: 1 1 23rem; font: .85rem monospace; }
+    .beacon-actions label { flex: 1 1 7rem; min-width: 0; }
+    .beacon-actions label:first-child { flex-basis: 100%; }
+    .beacon-actions form { width: 100%; }
+    .beacon-actions h3, .beacon-actions div { flex-basis: 100%; }
+    .context-note, .context-status:not(:has(#feedback:empty)) { margin-top: .75rem; }
+    .context-note, .context-status { font-size: .9rem; color: var(--muted); }
+    #installation { border: 1px solid var(--line); border-radius: .85rem; margin-top: 1rem; }
+    #installation:empty, .beacon-actions:empty, #reservations:empty { display:none; }
+    #reservations { margin-top: .6rem; }
   </style>
   <div class="page">
     <header>
@@ -245,6 +363,12 @@ template.innerHTML = `
           <div class="card empty" id="empty-inventory" hidden><h3>No areas or climate entities</h3><p>Home Assistant has no inventory to show yet.</p></div>
         </div>
       </section>
+        <div id="reservations"></div>
+      <div id="installation" class="beacon-actions"></div>
+      <div class="context-status"><span id="feedback" role="status"></span>
+        <button id="retry-context" type="button" hidden>Refresh beacons</button>
+      </div>
+      <p class="context-note">Copy the installation UUID to your beacon app or edit it to use your own. Removing this integration permanently deletes its UUID and beacon associations. Home Assistant areas are preserved.</p>
     </main>
     <footer>Technology that feels like magic.</footer>
   </div>
@@ -256,6 +380,9 @@ class MagicHome extends HTMLElement {
     const root = this.attachShadow({ mode: "open" });
     root.append(template.content.cloneNode(true));
     this._ui = Object.fromEntries(Array.from(root.querySelectorAll("[id]"), (el) => [el.id, el]));
+    this._ui["retry-context"].addEventListener("click", () => {
+      if (this._session) this._readContext(this._session);
+    });
     this._notice = root.querySelector(".notice");
     this._support = root.querySelector(".support");
     this._version = root.querySelector(".version");
@@ -427,7 +554,12 @@ class MagicHome extends HTMLElement {
     this._session = null;
     this._retry = null;
     this._clear();
+    this._ui.installation.replaceChildren();
+    this._ui.reservations.replaceChildren();
+    this._contextStatus("");
     if (session) {
+      session.context = null;
+      session.draft = null;
       session.pending = null;
       release(session.unsubscribe);
       session.unsubscribe = null;
@@ -481,6 +613,7 @@ class MagicHome extends HTMLElement {
       const initialId = session.pending ?? transactionId();
       session.pending = null;
       this._refresh(session, initialId);
+      this._readContext(session);
     } catch (error) {
       if (!this._active(session)) return;
       const support = supportId(error, id);
@@ -533,6 +666,9 @@ class MagicHome extends HTMLElement {
       if (!this._active(session) || session.pending) return;
       const count = validateSnapshot(snapshot, id);
       this._renderInventory(snapshot, count);
+      if (session.context) this._paintContext(session);
+      if (session.inventoryLoaded) this._readContext(session);
+      session.inventoryLoaded = true;
       this._status("");
       this._ui.announcement.textContent = `Inventory updated. ${snapshot.areas.length} ${areaLabel(snapshot.areas.length)} and ${count} ${climateLabel(count)}.`;
     } catch (error) {
@@ -557,6 +693,235 @@ class MagicHome extends HTMLElement {
         if (next) this._refresh(session, next);
         else this._ui.areas.setAttribute("aria-busy", "false");
       }
+    }
+  }
+
+_contextStatus(text, retry = false) {
+    this._ui.feedback.textContent = text;
+    this._ui["retry-context"].hidden = !retry;
+  }
+
+  async _readContext(session) {
+    if (!this._active(session)) return false;
+    const sequence = session.contextRead = (session.contextRead ?? 0) + 1;
+    try {
+      const data = await this._contextCall(session, "list", {});
+      if (!this._active(session) || session.contextRead !== sequence) return false;
+      if (!data || !Number.isInteger(data.revision) || typeof data.installation_uuid !== "string" ||
+          !data.by_area || typeof data.by_area !== "object") throw new Error("Invalid snapshot");
+      if (session.context && data.revision < session.context.revision) return false;
+      session.context = data;
+      this._contextStatus("");
+      this._paintContext(session);
+      return true;
+    } catch (error) {
+      if (!this._active(session)) return false;
+      if (denied(error)) this._deny();
+      else if (session.contextRead === sequence) {
+        session.context = null;
+        this._paintContext(session);
+        this._contextStatus("Beacon information is unavailable.", true);
+      }
+      return false;
+    }
+  }
+
+  async _contextCall(session, op, fields) {
+    if (!this._active(session)) throw new Error("Inactive session");
+    let timeout;
+    try {
+      return await Promise.race([
+        session.connection.sendMessagePromise({
+          type: `${DOMAIN}/context/${op}`, transaction_id: transactionId(), ...fields,
+        }),
+        new Promise((_, reject) => {
+          timeout = setTimeout(() => reject(new Error("Request timed out")), 15000);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  _paintContext(session) {
+    const data = session.context;
+    const installation = this._ui.installation;
+    const pending = this._ui.reservations;
+    const focus = this.shadowRoot.activeElement;
+    const hadFocus = focus?.closest(".beacon-actions");
+    const button = focus?.textContent;
+    if (!session.draft || session.draft.area !== null) {
+      installation.replaceChildren();
+      if (data) {
+        renderInstallationUuid(installation, data.installation_uuid, async (input) => {
+          try {
+            await navigator.clipboard.writeText(input.value);
+            if (this._active(session)) this._contextStatus("UUID copied.");
+          } catch {
+            if (!this._active(session)) return;
+            input.focus();
+            input.select();
+            this._contextStatus("Select and copy the UUID manually.");
+          }
+        }, () => this._editContext(session, null, installation, null));
+      }
+    }
+    pending.replaceChildren();
+    const reserved = new Set(data?.pending ?? []);
+    const remove = (area) => {
+      if (!data || session.saving || session.draft || !confirmRemove((text) => window.confirm(text))) return;
+      this._saveContext(session, "remove", area, data.revision, null);
+    };
+    for (const area of reserved) {
+      const action = node("button", "", "Remove");
+      action.addEventListener("click", () => remove(area));
+      pending.append(node("span", "", `Pending association · ${area}`), action);
+    }
+    for (const [area, group] of this._groups) {
+      if (area === UNASSIGNED) continue;
+      let host = group.querySelector(".beacon-actions");
+      if (!host) {
+        host = node("div", "beacon-actions");
+        group.append(host);
+      }
+      if (session.draft?.host === host) continue;
+      host.replaceChildren();
+      if (!data) continue;
+      if (reserved.has(area)) {
+        host.textContent = "Remove the pending association before assigning this area.";
+        continue;
+      }
+      const linked = Object.hasOwn(data.by_area, area) ? data.by_area[area] : null;
+      renderContext(host, linked, () => this._editContext(session, area, host, linked), () => remove(area));
+    }
+    if (hadFocus && !focus.isConnected && hadFocus.isConnected) {
+      const buttons = Array.from(hadFocus.querySelectorAll("button"));
+      (buttons.find((item) => item.textContent === button) ?? buttons[0])?.focus({ preventScroll: true });
+    }
+  }
+
+  _editContext(session, area, host, linked) {
+    if (!this._active(session) || session.saving || !session.context) return;
+    if (session.draft) {
+      session.draft.host.querySelector("input")?.focus();
+      this._contextStatus("Save or cancel the current edit first.");
+      return;
+    }
+    const draft = session.draft = {area, host, revision: session.context.revision};
+    const form = node("form");
+    form.noValidate = true;
+    const field = (name, title, value) => {
+      const label = node("label", "", title);
+      const input = node("input");
+      input.name = name;
+      input.value = value;
+      input.autocomplete = "off";
+      input.spellcheck = false;
+      if (name !== "uuid") input.inputMode = "numeric";
+      input.addEventListener("input", () => input.setCustomValidity(""));
+      label.append(input);
+      form.append(label);
+      return input;
+    };
+    const uuid = field("uuid", area === null ? "Installation UUID" : "UUID",
+      initialBeaconUuid(session.context.installation_uuid, linked));
+    if (area !== null) {
+      field("major", "Major", linked?.major ?? "");
+      field("minor", "Minor", linked?.minor ?? "");
+    }
+    const save = node("button", "", "Save");
+    const cancel = node("button", "", "Cancel");
+    cancel.type = "button";
+    cancel.addEventListener("click", () => {
+      if (session.saving) return;
+      session.draft = null;
+      this._contextStatus("");
+      this._paintContext(session);
+      host.querySelector("button")?.focus();
+    });
+    form.append(save, cancel);
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (session.saving || !session.context || session.draft !== draft) return;
+      const beacon = area === null ? null : readBeaconForm(form);
+      if (area !== null && !beacon) return;
+      if (area === null && !/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(uuid.value)) {
+        uuid.setCustomValidity("Enter a valid UUID.");
+        uuid.reportValidity();
+        uuid.focus();
+        return;
+      }
+      if (draft.revision !== session.context.revision) {
+        draft.revision = session.context.revision;
+        this._contextStatus("Settings changed. Review the values and save again.");
+        return;
+      }
+      if (linked && !confirmReplace((text) => window.confirm(text))) return;
+      const op = area === null ? "set_default_uuid" : linked ? "replace" : "add";
+      this._saveContext(session, op, area, draft.revision, beacon ?? uuid.value.toLowerCase());
+    });
+    host.replaceChildren(form);
+    (form.elements.namedItem("major") ?? uuid).focus();
+  }
+
+  async _saveContext(session, op, area, revision, value) {
+    if (!this._active(session) || session.saving) return;
+    session.saving = true;
+    const draft = session.draft;
+    const toggle = (busy) => draft?.host.querySelectorAll("input,button").forEach(el => { el.disabled = busy; });
+    toggle(true);
+    this._contextStatus("Saving…");
+    try {
+      const send = (action, fields) => this._contextCall(session, action, fields);
+      if (op === "set_default_uuid") {
+        await send(op, {expected_revision: revision, installation_uuid: value});
+      } else {
+        await submitBeacon(send, op, area, revision, value);
+      }
+      if (!this._active(session)) return;
+      session.draft = null;
+      if (await this._readContext(session)) {
+        this._contextStatus("Saved.");
+        draft?.host.querySelector("button")?.focus({ preventScroll: true });
+      } else if (this._active(session)) {
+        this._contextStatus("Saved. Refresh beacon information.", true);
+      }
+    } catch (error) {
+      if (!this._active(session)) return;
+      if (denied(error)) {
+        this._deny();
+        return;
+      }
+      const code = error?.code ?? error?.error?.code;
+      const messages = {
+        beacon_in_use: "This beacon belongs to another area.",
+        already_assigned: "This beacon is already assigned here.",
+        area_occupied: "This area already has a beacon.",
+        invalid_uuid: "Enter a valid UUID.",
+        invalid_beacon: "Check the beacon values.",
+        stale_revision: "Settings changed. Review and save again.",
+      };
+      if (!Object.hasOwn(messages, code) || code === "stale_revision") {
+        if (!await this._readContext(session)) return;
+        const latest = session.context;
+        const binding = latest.by_area[area];
+        const matches = op === "set_default_uuid" ? latest.installation_uuid === value :
+          op === "remove" ? !binding :
+          binding && binding.uuid === value.uuid && binding.major === value.major && binding.minor === value.minor;
+        if (latest.revision > revision && matches && code !== "stale_revision") {
+          session.draft = null;
+          this._paintContext(session);
+          this._contextStatus("Current settings verified.");
+          draft?.host.querySelector("button")?.focus({ preventScroll: true });
+          return;
+        }
+        if (draft) draft.revision = latest.revision;
+      }
+      this._contextStatus(Object.hasOwn(messages, code) ? messages[code] :
+        "Save could not be confirmed. Check the current settings.");
+    } finally {
+      session.saving = false;
+      toggle(false);
     }
   }
 

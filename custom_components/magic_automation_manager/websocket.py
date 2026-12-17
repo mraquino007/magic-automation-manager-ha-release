@@ -20,6 +20,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import floor_registry as fr
 
 from .const import DOMAIN
+from .context_store import async_apply, async_set_default_uuid
 from .log import log, new_id
 
 _LOGGER = logging.getLogger(__name__)
@@ -644,11 +645,116 @@ def _subscribe(
     log(_LOGGER, logging.DEBUG, transaction_id, _COMPONENT, "Subscription registered")
 
 
+_CONTEXT_ERRORS = {
+    "unauthorized", "unavailable", "stale_revision", "invalid_request",
+    "invalid_uuid", "area_not_found", "invalid_beacon", "already_assigned",
+    "area_occupied", "not_assigned", "beacon_in_use", "save_failed",
+}
+
+
+async def _context_request(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any], op: str
+) -> None:
+    """Handle the context envelope separately from the inventory protocol."""
+    request_id = msg["id"]
+    transaction = msg.get("transaction_id")
+    valid = _valid_transaction_id(transaction)
+    if not valid:
+        transaction = new_id()
+
+    def fail(code: str) -> None:
+        _send_error(connection, request_id, transaction, code, "Context request failed")
+
+    def authorized() -> bool:
+        return _is_admin(connection)
+
+    if not authorized():
+        fail("unauthorized")
+        return
+    if not valid:
+        fail("invalid_transaction_id")
+        return
+    fields = set(_REQUEST_FIELDS)
+    if op != "list":
+        fields.update(("expected_revision", "installation_uuid" if op == "set_default_uuid" else "area_id"))
+    if op in ("add", "replace"):
+        fields.add("beacon")
+    if set(msg) != fields:
+        fail("invalid_request")
+        return
+    state = hass.data.get(DOMAIN, {})
+    ctx = state.get("context")
+    if ctx is None or not state.get("ready"):
+        fail("unavailable")
+        return
+    try:
+        if op == "list":
+            result = await ctx.snapshot(authorized)
+        elif op == "set_default_uuid":
+            result = {"revision": await async_set_default_uuid(ctx, msg, authorized)}
+        else:
+            result = {"revision": await async_apply(ctx, op, msg, authorized)}
+    except ValueError as exc:
+        code = str(exc)
+        fail(code if code in _CONTEXT_ERRORS else "unavailable")
+        return
+    except Exception as exc:
+        log(_LOGGER, logging.ERROR, transaction, _COMPONENT, _failure("Context request failed", exc))
+        fail("unavailable")
+        return
+    if not authorized():
+        fail("unauthorized")
+    elif ctx.closed or not state.get("ready"):
+        fail("unavailable")
+    else:
+        connection.send_result(request_id, result)
+
+
+@decorators.websocket_command({vol.Required("type"): f"{DOMAIN}/context/list", vol.Optional("transaction_id"): object, str: object})
+@decorators.require_admin
+@decorators.async_response
+async def _context_list(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    await _context_request(hass, connection, msg, "list")
+
+
+@decorators.websocket_command({vol.Required("type"): f"{DOMAIN}/context/add", vol.Optional("transaction_id"): object, str: object})
+@decorators.require_admin
+@decorators.async_response
+async def _context_add(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    await _context_request(hass, connection, msg, "add")
+
+
+@decorators.websocket_command({vol.Required("type"): f"{DOMAIN}/context/replace", vol.Optional("transaction_id"): object, str: object})
+@decorators.require_admin
+@decorators.async_response
+async def _context_replace(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    await _context_request(hass, connection, msg, "replace")
+
+
+@decorators.websocket_command({vol.Required("type"): f"{DOMAIN}/context/remove", vol.Optional("transaction_id"): object, str: object})
+@decorators.require_admin
+@decorators.async_response
+async def _context_remove(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    await _context_request(hass, connection, msg, "remove")
+
+
+@decorators.websocket_command({vol.Required("type"): f"{DOMAIN}/context/set_default_uuid", vol.Optional("transaction_id"): object, str: object})
+@decorators.require_admin
+@decorators.async_response
+async def _context_set_default_uuid(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    await _context_request(hass, connection, msg, "set_default_uuid")
+
+
 @callback
 def register_commands(hass: HomeAssistant) -> None:
     """Register process-scoped commands during domain initialization."""
     websocket_api.async_register_command(hass, _inventory)
     websocket_api.async_register_command(hass, _subscribe)
+    websocket_api.async_register_command(hass, _context_list)
+    websocket_api.async_register_command(hass, _context_add)
+    websocket_api.async_register_command(hass, _context_replace)
+    websocket_api.async_register_command(hass, _context_remove)
+    websocket_api.async_register_command(hass, _context_set_default_uuid)
 
 
 @callback

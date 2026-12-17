@@ -7,10 +7,12 @@ from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
 from .const import DOMAIN
+from .context_store import Context, async_initialize_context, make_store
 from .log import log, new_id
 from .websocket import register_commands, shutdown
 
@@ -229,6 +231,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
         state["panel"] = panel
         state["owned"] = True
+        ctx = Context(hass, entry.entry_id)
+        state["context"] = ctx
+        try:
+            await async_initialize_context(ctx)
+            ctx.unsubscribe = hass.bus.async_listen(ar.EVENT_AREA_REGISTRY_UPDATED, ctx.area_changed)
+            await ctx.reconcile()
+        except Exception as error:
+            ctx.available = False
+            log(_LOGGER, logging.ERROR, transaction_id, _COMPONENT,
+                f"Context unavailable ({_exception_class(error)})")
         state["ready"] = True
     except Exception as error:
         state["ready"] = False
@@ -293,6 +305,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     state["cleanup_pending"] = True
     failure = "WebSocket shutdown failed"
     try:
+        if (ctx := state.pop("context", None)) is not None:
+            await ctx.close()
         shutdown(hass, transaction_id)
         if state.get("owned", False):
             failure = "Panel ownership verification failed"
@@ -340,3 +354,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     log(_LOGGER, logging.INFO, transaction_id, _COMPONENT, "Entry released")
     return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Remove only this installation's context after permanent removal."""
+    await make_store(hass, entry.entry_id).async_remove()
