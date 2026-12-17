@@ -1,0 +1,14 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Magic Automation Manager",
+        "description": "Set up Magic Automation Manager?"
+      }
+    },
+    "abort": {
+      "already_configured": "Magic Automation Manager is already configured.",
+      "single_instance_allowed": "Only one instance of Magic Automation Manager is allowed."
+    }
+  }
+}
