@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 import logging
+from secrets import token_bytes
 from typing import Any
 from uuid import UUID
 
@@ -19,8 +20,10 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import floor_registry as fr
 
+from .adoption import Adoption, ambiguous, opaque
 from .const import DOMAIN
 from .context_store import async_apply, async_set_default_uuid
+from .discovery_state import Row
 from .log import log, new_id
 
 _LOGGER = logging.getLogger(__name__)
@@ -745,9 +748,207 @@ async def _context_set_default_uuid(hass: HomeAssistant, connection: websocket_a
     await _context_request(hass, connection, msg, "set_default_uuid")
 
 
+_DISCOVERY_KEY = object()
+
+
+@dataclass(slots=True, eq=False)
+class _DiscoverySession:
+    """Random connection key. No device identifiers are stored."""
+
+    secret: bytes
+    token_id: str | None
+
+
+def _discovery_session(
+    connection: websocket_api.ActiveConnection, state: dict[str, Any]
+) -> _DiscoverySession:
+    """Attach one cleanup callback per connection, regardless of polling rate."""
+    sessions = state.setdefault("discovery_sessions", {})
+    if connection not in sessions:
+        sessions[connection] = _DiscoverySession(token_bytes(32), connection.refresh_token_id)
+
+        def release() -> None:
+            sessions.pop(connection, None)
+
+        connection.subscriptions[_DISCOVERY_KEY] = release
+    return sessions[connection]
+
+
+def _live(
+    hass: HomeAssistant,
+    state: dict[str, Any],
+    connection: websocket_api.ActiveConnection,
+    session: _DiscoverySession,
+) -> bool:
+    """Reject results that crossed an unload, disconnect or token change."""
+    return (
+        hass.data.get(DOMAIN) is state
+        and state.get("ready", False)
+        and state.get("discovery_sessions", {}).get(connection) is session
+        and session.token_id == connection.refresh_token_id
+    )
+
+
+def _deny_discovery(
+    connection: websocket_api.ActiveConnection, request_id: int, transaction_id: str
+) -> None:
+    if release := connection.subscriptions.pop(_DISCOVERY_KEY, None):
+        release()
+    _send_error(connection, request_id, transaction_id, "unauthorized", "Access denied")
+
+
+async def _discovery_admin(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection
+) -> bool:
+    """Require the same active administrator and a current HA session."""
+    try:
+        user = connection.user
+        token_id = connection.refresh_token_id
+        if not user or not user.is_active or not user.is_admin or not token_id:
+            return False
+        current = await hass.auth.async_get_user(user.id)
+        return (
+            current is not None
+            and current.id == user.id
+            and current.is_active
+            and current.is_admin
+            and token_id in current.refresh_tokens
+            and connection.refresh_token_id == token_id
+            and connection.user is user
+            and user.is_active
+            and user.is_admin
+        )
+    except Exception:
+        return False
+
+
+def _public_row(row: Row, secret: bytes) -> dict[str, str]:
+    item = row.announcement
+    return {
+        "id": opaque(secret, item),
+        "display_name": item.name,
+        "model": item.model,
+        "firmware": item.firmware,
+        "status": "managed" if item.owned and row.status == "available" else row.status,
+    }
+
+
+def _discovery_snapshot(runtime: Any, secret: bytes, transaction_id: str,
+                        adoption: Adoption | None = None) -> dict[str, Any]:
+    """Never expose storage, credentials, product IDs or network routes."""
+    degraded = runtime is None
+    rows = ()
+    if runtime is not None:
+        try:
+            rows = runtime.snapshot()
+        except Exception:
+            degraded = True
+    if adoption is not None and not adoption.available:
+        return {"transaction_id": transaction_id, "status": "blocked", "rows": []}
+    records = adoption.records if adoption else {}
+    public = []
+    for row in rows:
+        if row.announcement.uuid in records:
+            continue
+        entry = _public_row(row, secret)
+        if ambiguous(rows, row.announcement):
+            entry["status"] = "conflict"
+        elif adoption and row.status == "available" and adoption.is_foreign(row.announcement.uuid):
+            entry["status"] = "managed"
+        public.append(entry)
+    result = {"transaction_id": transaction_id, "rows": public,
+              "status": "degraded" if degraded else "found" if public else "empty"}
+    if adoption:
+        result["bindings"] = adoption.public(secret, rows)
+    return result
+
+
+@decorators.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/adoption/action",
+    vol.Required("target"): str,
+    vol.Required("action"): vol.In(("adopt", "retry", "rename", "remove", "confirm_reset")),
+    vol.Optional("name"): str,
+    vol.Required("transaction_id"): str,
+})
+@decorators.async_response
+async def _adoption_action(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    request = {k: v for k, v in msg.items() if k not in ("target", "action", "name")}
+    transaction_id = _validate_request(hass, connection, request)
+    if transaction_id is None:
+        return
+    state = hass.data[DOMAIN]
+    session = _discovery_session(connection, state)
+
+    async def authorized() -> bool:
+        return await _discovery_admin(hass, connection) and _live(hass, state, connection, session)
+
+    if not await authorized():
+        _deny_discovery(connection, msg["id"], transaction_id)
+        return
+    failed = False
+    try:
+        if ("name" in msg) != (msg["action"] == "rename"):
+            raise ValueError("Invalid fields")
+        await state["adoption"].action(state.get("discovery"), session.secret, msg["target"],
+                                       msg["action"], msg.get("name"), authorized)
+    except Exception:
+        failed = True
+    if not await authorized():
+        _deny_discovery(connection, msg["id"], transaction_id)
+    elif failed:
+        _send_error(connection, msg["id"], transaction_id, "action_failed", "Check Magic Box status")
+    else:
+        connection.send_result(msg["id"], {"transaction_id": transaction_id})
+
+
+@decorators.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/discovery/list",
+        vol.Optional("transaction_id"): object,
+        str: object,
+    }
+)
+@decorators.async_response
+async def _discovery_list(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Authorize both the cache read and delivery of this response."""
+    transaction_id = _validate_request(hass, connection, msg)
+    if transaction_id is None:
+        return
+    state = hass.data[DOMAIN]
+    session = _discovery_session(connection, state)
+    if not await _discovery_admin(hass, connection) or not _live(
+        hass, state, connection, session
+    ):
+        _deny_discovery(connection, msg["id"], transaction_id)
+        return
+    adoption = state.get("adoption")
+
+    async def authorized() -> bool:
+        return await _discovery_admin(hass, connection) and _live(hass, state, connection, session)
+
+    if adoption and adoption.records:
+        try:
+            await adoption.refresh(state.get("discovery"), authorized)
+        except Exception:
+            adoption.online.clear()
+    result = _discovery_snapshot(state.get("discovery"), session.secret, transaction_id, adoption)
+    if not await _discovery_admin(hass, connection) or not _live(
+        hass, state, connection, session
+    ):
+        _deny_discovery(connection, msg["id"], transaction_id)
+        return
+    connection.send_result(msg["id"], result)
+
+
 @callback
 def register_commands(hass: HomeAssistant) -> None:
     """Register process-scoped commands during domain initialization."""
+    websocket_api.async_register_command(hass, _discovery_list)
+    websocket_api.async_register_command(hass, _adoption_action)
     websocket_api.async_register_command(hass, _inventory)
     websocket_api.async_register_command(hass, _subscribe)
     websocket_api.async_register_command(hass, _context_list)
@@ -764,6 +965,8 @@ def shutdown(hass: HomeAssistant, transaction_id: str | None = None) -> None:
     if state is None:
         return
     state["ready"] = False
+    for connection in state.pop("discovery_sessions", {}):
+        connection.subscriptions.pop(_DISCOVERY_KEY, None)
     subscribers = state["subscribers"]
     if not subscribers and not state["listeners"] and state["pending"] is None:
         return

@@ -48,6 +48,111 @@ function label(value, fallback) {
   return typeof value === "string" && value.trim() ? value : fallback;
 }
 
+function discoveryRows(data, id) {
+  if (data?.transaction_id !== id || !Array.isArray(data.rows) ||
+      data.status !== (data.rows.length ? "found" : "empty")) {
+    throw new Error("Discovery unavailable");
+  }
+  const seen = new Set();
+  for (const row of data.rows) {
+    if (!row || ![row.id, row.display_name, row.model, row.firmware].every(
+      (value) => typeof value === "string" && value.trim()
+    ) || seen.has(row.id) || !["available", "unavailable", "conflict", "managed"].includes(row.status)) {
+      throw new Error("Invalid discovery row");
+    }
+    seen.add(row.id);
+  }
+  return data.rows;
+}
+
+function discoveryCard(row, panel) {
+  const item = node("li", "discovery-row");
+  const details = node("div");
+  details.append(
+    node("strong", "", row.display_name),
+    node("p", "identifier", `${row.model} · Firmware ${row.firmware}`)
+  );
+  const compatible = row.firmware === "0.0.2-dev" && row.model === "MINI";
+  const labels = {
+    available: compatible ? "Available" : "Found", unavailable: "Unavailable",
+    conflict: "Conflict", identity_conflict: "Identity conflict", managed: "Reported as managed elsewhere",
+    adopted: "Adopted · Online", disconnected: "Disconnected", pending: "Adoption incomplete",
+    revoked: "Access revoked", released: "Reset requested"
+  };
+  const hints = {
+    revoked: "Reset this Magic Box manually if it has not returned to the welcome screen.",
+    released: "Check that the Magic Box has returned to the welcome screen.",
+    pending: "Retry with the original credentials or remove the pending link.",
+    identity_conflict: "Resolve the conflicting network identities before reconnecting."
+  };
+  if (!compatible && row.status === "available") {
+    details.append(node("p", "identifier", "Discovery only · Adoption requires compatible firmware."));
+  } else if (hints[row.status]) {
+    details.append(node("p", "identifier", hints[row.status]));
+  }
+  item.append(details, node("span", "count", labels[row.status]));
+  const controls = node("div", "box-actions");
+  function add(action, label) {
+    const button = node("button", action, label);
+    button.type = "button";
+    button.setAttribute("aria-label", label + " " + row.display_name);
+    button.addEventListener("click", () => panel._boxAction(row, action));
+    controls.append(button);
+  }
+  if (row.status === "available" && compatible) add("adopt", "Adopt");
+  if (["adopted", "disconnected", "identity_conflict"].includes(row.status)) add("rename", "Rename");
+  if (row.status === "pending") add("retry", "Retry adoption");
+  if (["adopted", "disconnected", "identity_conflict", "pending"].includes(row.status)) add("remove", "Remove");
+  if (["released", "revoked"].includes(row.status)) add("confirm_reset", "Confirm reset");
+  if (controls.childElementCount) item.append(controls);
+  return item;
+}
+
+function discoveryVisible(panel, session) {
+  return !!(
+    session &&
+    panel._active(session) &&
+    session.subscribed &&
+    session.connection &&
+    session.connection.connected &&
+    panel._section === "boxes" &&
+    !document.hidden
+  );
+}
+
+async function readDiscovery(panel, session, visit) {
+  const id = transactionId();
+  try {
+    const data = await session.connection.sendMessagePromise({
+      type: DOMAIN + "/discovery/list",
+      transaction_id: id
+    });
+    if (panel._visit !== visit || !discoveryVisible(panel, session)) return;
+    if (data?.transaction_id !== id) throw new Error("Invalid response");
+    if (data.status === "blocked") {
+      panel._showDiscovery(null);
+      panel._ui["discovery-status"].textContent = "Saved relationships unavailable. Check Manager storage.";
+      return;
+    }
+    const bindings = data.bindings ?? [];
+    const states = ["adopted", "disconnected", "pending", "released", "revoked", "identity_conflict"];
+    if (!Array.isArray(bindings) || bindings.some(row => !row || !states.includes(row.status) ||
+        ![row.id, row.display_name, row.model, row.firmware].every(v => typeof v === "string" && v))) {
+      throw new Error("Invalid inventory");
+    }
+    panel._showDiscovery(data.status === "degraded" ? null : discoveryRows(data, id), bindings);
+  } catch (error) {
+    if (!panel._active(session)) return;
+    if (denied(error)) {
+      panel._deny(id);
+      return;
+    }
+    if (panel._visit === visit && discoveryVisible(panel, session)) {
+      panel._showDiscovery(null);
+    }
+  }
+}
+
 function areaLabel(count) {
   return count === 1 ? "area" : "areas";
 }
@@ -255,6 +360,16 @@ template.innerHTML = `
       border: 1px solid var(--line);
       border-radius: 1rem;
     }
+    #discovery { margin-top: 1.75rem; }
+    .box-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .box-actions button { border-radius: .7rem; border: 1px solid var(--line); }
+    .box-actions .adopt, .box-actions .retry { color: #21183c; background: var(--violet); }
+    #box-feedback:not(:empty) { margin: .8rem 0; }
+    #box-list, #discovery-list { list-style: none; margin: 0; padding: 0; }
+    #discovery-status, .discovery-row { padding: 1rem 1.25rem; }
+    .discovery-row { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; }
+    .discovery-row + .discovery-row { border-top: 1px solid var(--line); }
+    .discovery-row > div { min-width: 0; }
     .empty { text-align: center; padding: 2.75rem 1rem; }
     .empty p, .floor, .identifier, .no-rows, footer, .support { color: var(--muted); font-size: .875rem; }
     .empty p { margin-top: .4rem; }
@@ -341,8 +456,10 @@ template.innerHTML = `
       </div>
       <div id="announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
       <section id="boxes" aria-labelledby="boxes-title">
-        <div class="heading"><h2 id="boxes-title">Adopted Magic Boxes</h2><span class="count">0</span></div>
-        <div class="card empty">
+        <div class="heading"><h2 id="boxes-title">Adopted Magic Boxes</h2><span class="count" id="box-count">0</span></div>
+        <p id="box-feedback" role="status"></p>
+        <ul class="card" id="box-list" hidden></ul>
+        <div class="card empty" id="box-empty">
           <svg class="art" viewBox="0 0 120 108" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
             <ellipse cx="60" cy="97" rx="36" ry="5" fill="currentColor" fill-opacity=".12" stroke="none"/>
             <path d="M25 48v31l35 17 35-17V48L60 64Z" fill="currentColor" fill-opacity=".07"/>
@@ -354,6 +471,11 @@ template.innerHTML = `
           <h3>No Magic Boxes adopted</h3>
           <p>Your adopted Magic Boxes will appear here.</p>
         </div>
+        <section id="discovery" aria-labelledby="discovery-title" hidden>
+          <div class="heading"><h2 id="discovery-title">Discovered Magic Boxes</h2></div>
+          <p class="card" role="status" id="discovery-status"></p>
+          <ul class="card" id="discovery-list" hidden></ul>
+        </section>
       </section>
       <section id="areas" aria-labelledby="areas-title" hidden>
         <div class="heading"><h2 id="areas-title">Areas</h2></div>
@@ -368,7 +490,7 @@ template.innerHTML = `
       <div class="context-status"><span id="feedback" role="status"></span>
         <button id="retry-context" type="button" hidden>Refresh beacons</button>
       </div>
-      <p class="context-note">Copy the installation UUID to your beacon app or edit it to use your own. Removing this integration permanently deletes its UUID and beacon associations. Home Assistant areas are preserved.</p>
+      <p class="context-note">Copy the installation UUID to your beacon app or edit it to use your own. Removing this integration deletes its UUID, beacon associations and local Magic Box credentials. It does not reset your Magic Boxes. Home Assistant areas are preserved.</p>
     </main>
     <footer>Technology that feels like magic.</footer>
   </div>
@@ -393,6 +515,8 @@ class MagicHome extends HTMLElement {
     this._panelProvided = false;
     this._removed = false;
     this._blocked = false;
+    this._visit = 0;
+    this._visibility = () => this._resetDiscovery();
     this._generation = 0;
     this._connection = null;
     this._session = null;
@@ -429,6 +553,7 @@ class MagicHome extends HTMLElement {
   set hass(value) {
     const previous = this._hass;
     this._hass = value;
+    if (previous?.user?.id !== value?.user?.id && this._session) this._stop();
     const panels = value?.panels;
     if (panels && !Object.prototype.hasOwnProperty.call(panels, PATH)) {
       this._remove();
@@ -448,6 +573,7 @@ class MagicHome extends HTMLElement {
   connectedCallback() {
     if (this._mounted) return;
     this._mounted = true;
+    document.addEventListener("visibilitychange", this._visibility);
     this._select("boxes");
     this._status("Loading inventory…");
     this._sync();
@@ -455,6 +581,7 @@ class MagicHome extends HTMLElement {
 
   disconnectedCallback() {
     this._mounted = false;
+    document.removeEventListener("visibilitychange", this._visibility);
     this._stop();
     this._expanded.clear();
   }
@@ -466,8 +593,102 @@ class MagicHome extends HTMLElement {
       this._ui[name].hidden = name !== section;
       this._ui[`${name}-tab`].setAttribute("aria-pressed", String(name === section));
     }
+    if (changed) this._resetDiscovery();
     if (changed && section === "areas" && this._session?.subscribed) {
       this._refresh(this._session, transactionId());
+    }
+  }
+
+  async _boxAction(row, action) {
+    const session = this._session;
+    if (!discoveryVisible(this, session) || session.boxBusy) return;
+    const id = transactionId();
+    const request = {type: DOMAIN + "/adoption/action", transaction_id: id, target: row.id, action};
+    if (action === "rename") {
+      const name = window.prompt("Magic Box name", row.display_name)?.trim();
+      if (!name || name === row.display_name) return;
+      request.name = name;
+    }
+    if (action === "remove" && !window.confirm(
+      "Remove " + row.display_name + "? This revokes access and asks the Magic Box to erase Wi-Fi and return to setup. If offline, reset it manually."
+    )) return;
+    if (action === "confirm_reset" && !window.confirm(
+      "Have you verified the welcome screen on " + row.display_name + "? This clears the local reminder."
+    )) return;
+    const visit = ++this._visit;
+    clearTimeout(this._pollTimer);
+    session.boxBusy = true;
+    const feedback = this._ui["box-feedback"];
+    const messages = {adopt: "Adopting…", retry: "Verifying adoption…", rename: "Saving…",
+      remove: "Revoking access…", confirm_reset: "Clearing reminder…"};
+    feedback.textContent = messages[action];
+    for (const b of this._ui.boxes.querySelectorAll(".box-actions button")) b.disabled = true;
+    let message = "";
+    try {
+      const result = await session.connection.sendMessagePromise(request);
+      if (result?.transaction_id !== id) throw new Error("Lost response");
+    } catch (error) {
+      if (this._active(session) && denied(error)) this._deny(id);
+      message = action === "adopt" || action === "retry"
+        ? "Adoption could not be confirmed. Check the device status."
+        : "Change could not be confirmed. Check the device status.";
+    } finally {
+      session.boxBusy = false;
+      if (discoveryVisible(this, session)) {
+        if (this._visit === visit) feedback.textContent = message;
+        this._boxView = null;
+        this._pollDiscovery(session);
+      }
+    }
+  }
+
+  _showDiscovery(rows, bindings = []) {
+    const view = JSON.stringify([rows === undefined, rows, bindings]);
+    if (view === this._boxView) return;
+    this._boxView = view;
+    if (this._ui["box-list"]) {
+      const bound = this._ui["box-list"];
+      bound.replaceChildren(...bindings.map(row => discoveryCard(row, this)));
+      bound.hidden = !bindings.length;
+      this._ui["box-empty"].hidden = !!bindings.length;
+      this._ui["box-count"].textContent = String(bindings.filter(
+        row => ["adopted", "disconnected", "identity_conflict"].includes(row.status)
+      ).length);
+    }
+    const list = this._ui["discovery-list"];
+    const status = this._ui["discovery-status"];
+    const message = rows === null ? "Discovery unavailable. Trying again…"
+      : rows === undefined ? "Searching for Magic Boxes…"
+      : rows.length ? "" : "No Magic Boxes found on the network.";
+    list.replaceChildren(...(rows ?? []).map(row => discoveryCard(row, this)));
+    list.hidden = !rows?.length;
+    status.hidden = !message;
+    if (status.textContent !== message) status.textContent = message;
+  }
+
+  _resetDiscovery() {
+    this._visit++;
+    if (this._ui["box-feedback"]) this._ui["box-feedback"].textContent = "";
+    clearTimeout(this._pollTimer);
+    this._showDiscovery();
+    const session = this._session;
+    this._ui.discovery.hidden = !discoveryVisible(this, session);
+    if (!this._ui.discovery.hidden) this._pollDiscovery(session);
+  }
+
+  async _pollDiscovery(session) {
+    if (session.polling || session.boxBusy || !discoveryVisible(this, session)) return;
+    const visit = this._visit;
+    session.polling = true;
+    try {
+      await readDiscovery(this, session, visit);
+    } finally {
+      session.polling = false;
+      if (discoveryVisible(this, session)) {
+        // A tab visit that began during a pending request needs a fresh snapshot.
+        if (this._visit !== visit) this._pollDiscovery(session);
+        else this._pollTimer = setTimeout(() => this._pollDiscovery(session), 5000);
+      }
     }
   }
 
@@ -552,6 +773,7 @@ class MagicHome extends HTMLElement {
     this._generation++;
     const session = this._session;
     this._session = null;
+    this._resetDiscovery();
     this._retry = null;
     this._clear();
     this._ui.installation.replaceChildren();
@@ -610,6 +832,7 @@ class MagicHome extends HTMLElement {
       if (typeof unsubscribe !== "function") throw new Error("Subscription was not acknowledged");
       session.unsubscribe = unsubscribe;
       session.subscribed = true;
+      this._resetDiscovery();
       const initialId = session.pending ?? transactionId();
       session.pending = null;
       this._refresh(session, initialId);

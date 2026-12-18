@@ -11,8 +11,10 @@ from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
+from .adoption import Adoption, binding_store
 from .const import DOMAIN
 from .context_store import Context, async_initialize_context, make_store
+from .discovery import Discovery
 from .log import log, new_id
 from .websocket import register_commands, shutdown
 
@@ -241,6 +243,29 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             ctx.available = False
             log(_LOGGER, logging.ERROR, transaction_id, _COMPONENT,
                 f"Context unavailable ({_exception_class(error)})")
+        adoption = state["adoption"] = Adoption(hass, entry.entry_id)
+        try:
+            await adoption.load()
+        except Exception:
+            log(_LOGGER, logging.ERROR, transaction_id, _COMPONENT, "Binding store unavailable")
+        discovery = Discovery(hass)
+        state["discovery"] = None
+        try:
+            await discovery.start()
+        except Exception as error:
+            try:
+                await discovery.close()
+            except Exception as cleanup_error:
+                log(
+                    _LOGGER, logging.WARNING, transaction_id, _COMPONENT,
+                    f"Discovery cleanup failed ({_exception_class(cleanup_error)})",
+                )
+            log(
+                _LOGGER, logging.WARNING, transaction_id, _COMPONENT,
+                f"Discovery unavailable ({_exception_class(error)})",
+            )
+        else:
+            state["discovery"] = discovery
         state["ready"] = True
     except Exception as error:
         state["ready"] = False
@@ -303,10 +328,16 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     state["entry_busy"] = True
     state["cleanup_pending"] = True
-    failure = "WebSocket shutdown failed"
+    failure = "Discovery shutdown failed"
     try:
+        if (adoption := state.pop("adoption", None)) is not None:
+            await adoption.close()
+        if (discovery := state.pop("discovery", None)) is not None:
+            await discovery.close()
+        failure = "Context shutdown failed"
         if (ctx := state.pop("context", None)) is not None:
             await ctx.close()
+        failure = "WebSocket shutdown failed"
         shutdown(hass, transaction_id)
         if state.get("owned", False):
             failure = "Panel ownership verification failed"
@@ -358,4 +389,5 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Remove only this installation's context after permanent removal."""
+    await binding_store(hass, entry.entry_id).async_remove()
     await make_store(hass, entry.entry_id).async_remove()
