@@ -20,6 +20,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import floor_registry as fr
 
+from .configuration import configure
 from .adoption import Adoption, ambiguous, opaque
 from .const import DOMAIN
 from .context_store import async_apply, async_set_default_uuid
@@ -864,6 +865,42 @@ def _discovery_snapshot(runtime: Any, secret: bytes, transaction_id: str,
 
 
 @decorators.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/configuration",
+    vol.Required("target"): str,
+    vol.Optional("keys"): vol.All([str], vol.Length(max=128)),
+    vol.Optional("stamp"): str,
+    vol.Required("transaction_id"): str,
+})
+@decorators.async_response
+async def _configure(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    request = {k: v for k, v in msg.items() if k not in ("target", "keys", "stamp")}
+    transaction_id = _validate_request(hass, connection, request)
+    if transaction_id is None:
+        return
+    state = hass.data[DOMAIN]
+    session = _discovery_session(connection, state)
+
+    async def authorized() -> bool:
+        return await _discovery_admin(hass, connection) and _live(hass, state, connection, session)
+
+    if not await authorized():
+        _deny_discovery(connection, msg["id"], transaction_id)
+        return
+    try:
+        result = await configure(hass, state, session.secret, msg, authorized, build_inventory)
+    except Exception:
+        result = None
+    if not await authorized():
+        _deny_discovery(connection, msg["id"], transaction_id)
+    elif result is None:
+        _send_error(connection, msg["id"], transaction_id, "config_failed", "Refresh the device and inventory")
+    else:
+        connection.send_result(msg["id"], {"transaction_id": transaction_id, **result})
+
+
+@decorators.websocket_command({
     vol.Required("type"): f"{DOMAIN}/adoption/action",
     vol.Required("target"): str,
     vol.Required("action"): vol.In(("adopt", "retry", "rename", "remove", "confirm_reset")),
@@ -949,6 +986,7 @@ def register_commands(hass: HomeAssistant) -> None:
     """Register process-scoped commands during domain initialization."""
     websocket_api.async_register_command(hass, _discovery_list)
     websocket_api.async_register_command(hass, _adoption_action)
+    websocket_api.async_register_command(hass, _configure)
     websocket_api.async_register_command(hass, _inventory)
     websocket_api.async_register_command(hass, _subscribe)
     websocket_api.async_register_command(hass, _context_list)

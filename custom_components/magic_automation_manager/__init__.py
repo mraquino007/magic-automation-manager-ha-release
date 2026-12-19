@@ -17,6 +17,7 @@ from .context_store import Context, async_initialize_context, make_store
 from .discovery import Discovery
 from .log import log, new_id
 from .websocket import register_commands, shutdown
+from . import live_climate
 
 _LOGGER = logging.getLogger(__name__)
 _COMPONENT = "mam.lifecycle"
@@ -267,6 +268,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         else:
             state["discovery"] = discovery
         state["ready"] = True
+        if state["discovery"] is not None:
+            session = live_climate.Session(hass, state, hass.config.path(".mam-climate-dev"))
+            state["live_task"] = hass.async_create_background_task(
+                session.run(), "MAM climate", eager_start=False)
     except Exception as error:
         state["ready"] = False
         state["owned"] = False
@@ -330,6 +335,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     state["cleanup_pending"] = True
     failure = "Discovery shutdown failed"
     try:
+        await live_climate.stop(state)
         if (adoption := state.pop("adoption", None)) is not None:
             await adoption.close()
         if (discovery := state.pop("discovery", None)) is not None:

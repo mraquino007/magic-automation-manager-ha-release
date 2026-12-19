@@ -81,7 +81,7 @@ def _context(pair: list[str], pin: str | None) -> SSL.Context:
 
 
 def _exchange(sock: socket.socket, conn: SSL.Connection, address: str, route: str,
-              payload: bytes, pin: str | None) -> tuple[int, dict, str]:
+              payload: bytes, pin: str | None, reuse=False) -> tuple[int, dict, str]:
     deadline = time.monotonic() + 3
 
     def io(fn: Callable, *args):
@@ -95,7 +95,8 @@ def _exchange(sock: socket.socket, conn: SSL.Connection, address: str, route: st
             select.select(readers, writers, [], max(0, deadline - time.monotonic()))
         raise TimeoutError()
 
-    io(conn.do_handshake)
+    if not reuse:
+        io(conn.do_handshake)
     chain = conn.get_peer_cert_chain()
     if not chain or len(chain) != 1:
         raise ValueError("Unexpected certificate chain")
@@ -103,7 +104,7 @@ def _exchange(sock: socket.socket, conn: SSL.Connection, address: str, route: st
     if pin is not None and not hmac.compare_digest(seen, pin):
         raise PermissionError()
     http = h11.Connection(h11.CLIENT, max_incomplete_event_size=2048)
-    headers = [(b"Content-Length", str(len(payload)).encode()), (b"Connection", b"close"),
+    headers = [(b"Content-Length", str(len(payload)).encode()), (b"Connection", b"keep-alive" if route == "sync" else b"close"),
                (b"Content-Type", b"application/json"), (b"Host", f"{address}:{PORT}".encode())]
     first = h11.Request(method="POST" if payload else "GET", target="/v1/" + route, headers=headers)
     for event in (first, h11.Data(data=payload), h11.EndOfMessage()):
@@ -143,12 +144,13 @@ def _exchange(sock: socket.socket, conn: SSL.Connection, address: str, route: st
 def request(address: str, pair: list[str], route: str, body: dict | None,
             pin: str | None) -> tuple[int, dict, str]:
     """One request on a new socket. The address comes from validated discovery."""
-    if route not in ("capabilities", "status", "claim", "release"):
+    config = route in ("config/status", "config/begin", "config/chunk", "config/commit", "config/abort")
+    if not config and route not in ("capabilities", "status", "claim", "release"):
         raise ValueError("Unknown route")
     if route != "capabilities" and not pin:
         raise PermissionError()
     payload = b"" if body is None else json.dumps(body).encode()
-    if (route in ("claim", "release")) != bool(payload) or len(payload) > LIMIT:
+    if (config or route in ("claim", "release")) != bool(payload) or len(payload) > LIMIT:
         raise ValueError("Invalid payload")
     ctx = _context(pair, pin)
     with socket.create_connection((str(IPv4Address(address)), PORT), timeout=3) as sock:
@@ -156,3 +158,37 @@ def request(address: str, pair: list[str], route: str, body: dict | None,
         conn = SSL.Connection(ctx, sock)
         conn.set_connect_state()
         return _exchange(sock, conn, address, route, payload, pin)
+
+
+class LivePeer:
+    """One sequential, pinned TLS channel. Only polled in an executor."""
+
+    def __init__(self, scope, address, pair, pin):
+        self.scope, self.address, self.pair, self.pin = scope, address, pair, pin
+        self.sock = None
+        self.count = 0
+        self.closed = False
+
+    def poll(self, payload):
+        if self.closed or not self.pin or not 0 < len(payload) <= LIMIT:
+            raise ValueError("Invalid live exchange")
+        if not self.sock:
+            ctx = _context(self.pair, self.pin)
+            self.sock = socket.create_connection((str(IPv4Address(self.address)), PORT), timeout=3)
+            if self.closed:
+                self.sock.close()
+                raise ConnectionError()
+            self.sock.setblocking(False)
+            self.conn = SSL.Connection(ctx, self.sock)
+            self.conn.set_connect_state()
+        code, msg, seen = _exchange(self.sock, self.conn, self.address, "sync", payload,
+                                    self.pin, reuse=self.count > 0)
+        if code != 200 or seen != self.pin:
+            raise PermissionError()
+        self.count += 1
+        return msg
+
+    def close(self):
+        self.closed = True
+        if self.sock:
+            self.sock.close()

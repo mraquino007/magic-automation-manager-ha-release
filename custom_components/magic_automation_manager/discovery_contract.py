@@ -157,7 +157,7 @@ def _identity(fields: dict[str, str]) -> str:
         fields["firmware"] == "0.0.1" and fields["owned"] != "0"
     ):
         raise Rejected("Invalid discovery state")
-    if (fields["model"], fields["protocol"]) != ("MINI", "1") or fields["firmware"] not in ("0.0.1", "0.0.2-dev"):
+    if (fields["model"], fields["protocol"]) != ("MINI", "1") or fields["firmware"] not in ("0.0.1", "0.0.2-dev", "0.0.3-dev", "0.0.4-dev", "0.0.5-dev"):
         raise Unsupported("Unsupported Mini release")
     uuid_str = fields["uuid"]
     try:

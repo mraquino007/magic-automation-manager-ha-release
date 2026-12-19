@@ -59,7 +59,18 @@ def _validate(records: dict) -> None:
             if set(record) != {"name", "phase", "attempt"} or not _uuid(record["attempt"]):
                 raise ValueError("Invalid tombstone")
             continue
-        if (set(record) != {"name", "phase", "pin", "pair", "attempt"}
+        if "layout" in record:
+            layout = record["layout"]
+            if (record["phase"] != "adopted" or not isinstance(layout, dict)
+                    or set(layout) != {"revision", "sha256", "phase", "keys"}
+                    or type(layout["revision"]) is not int or not 1 <= layout["revision"] <= 2147483647
+                    or not re.fullmatch("[0-9a-f]{64}", layout["sha256"])
+                    or layout["phase"] not in ("pending", "failed", "applied")
+                    or not isinstance(layout["keys"], list) or len(layout["keys"]) > 128
+                    or len(set(layout["keys"])) != len(layout["keys"])
+                    or any(not re.fullmatch("[0-9a-f]{24}", k) for k in layout["keys"])):
+                raise ValueError("Invalid layout")
+        if (set(record) - {"layout"} != {"name", "phase", "pin", "pair", "attempt"}
                 or record["phase"] not in ("pending", "adopted")
                 or not _uuid(record["attempt"])
                 or not re.fullmatch("[0-9a-f]{64}", record["pin"])
@@ -80,7 +91,7 @@ def ambiguous(rows: tuple[Row, ...], item: Announcement) -> bool:
 def _selected(rows: tuple[Row, ...], product: str) -> Announcement:
     row, = (r for r in rows if r.announcement.uuid == product)
     item = row.announcement
-    if (row.status != "available" or item.firmware != FIRMWARE
+    if (row.status != "available" or item.firmware not in (FIRMWARE, "0.0.3-dev", "0.0.4-dev", "0.0.5-dev")
             or item.model != "MINI" or item.protocol != "1"):
         raise ValueError("Unavailable")
     return item
@@ -161,7 +172,7 @@ class Adoption:
         code, data, pin = await self.hass.async_add_executor_job(
             wire.request, item.address, pair, "capabilities", None, None
         )
-        expected = dict(uuid=item.uuid, model="MINI", firmware=FIRMWARE, owned=False, versions=[1])
+        expected = dict(uuid=item.uuid, model="MINI", firmware=item.firmware, owned=False, versions=[1])
         if (code != 200 or data != expected or data["owned"] is not False
                 or type(data["versions"][0]) is not int or not re.fullmatch("[0-9a-f]{64}", pin)):
             raise ValueError("Incompatible peer")
@@ -283,5 +294,6 @@ class Adoption:
                     conflict = any(r.announcement.uuid == product and r.status == "conflict" for r in rows)
                     status = "identity_conflict" if conflict else "disconnected"
             result.append(dict(id=binding_id(secret, product, record), display_name=record["name"],
-                               firmware=FIRMWARE, model="MINI", status=status))
+                               firmware=(_selected(rows, product).firmware if status == "adopted" else FIRMWARE),
+                               model="MINI", status=status))
         return result

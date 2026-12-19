@@ -72,7 +72,7 @@ function discoveryCard(row, panel) {
     node("strong", "", row.display_name),
     node("p", "identifier", `${row.model} · Firmware ${row.firmware}`)
   );
-  const compatible = row.firmware === "0.0.2-dev" && row.model === "MINI";
+  const compatible = ["0.0.2-dev", "0.0.3-dev", "0.0.4-dev", "0.0.5-dev"].includes(row.firmware) && row.model === "MINI";
   const labels = {
     available: compatible ? "Available" : "Found", unavailable: "Unavailable",
     conflict: "Conflict", identity_conflict: "Identity conflict", managed: "Reported as managed elsewhere",
@@ -99,6 +99,7 @@ function discoveryCard(row, panel) {
     button.addEventListener("click", () => panel._boxAction(row, action));
     controls.append(button);
   }
+  if (row.status === "adopted" && ["0.0.3-dev", "0.0.4-dev", "0.0.5-dev"].includes(row.firmware)) add("configure", "Configure");
   if (row.status === "available" && compatible) add("adopt", "Adopt");
   if (["adopted", "disconnected", "identity_conflict"].includes(row.status)) add("rename", "Rename");
   if (row.status === "pending") add("retry", "Retry adoption");
@@ -199,12 +200,21 @@ function renderContext(host, beacon, onEdit, onRemove) {
   }
 }
 
+function normalizeBeaconUuid(value) {
+  if (typeof value !== "string") return null;
+  if (/^[0-9a-f]{32}$/i.test(value)) {
+    return [value.slice(0, 8), value.slice(8, 12), value.slice(12, 16),
+      value.slice(16, 20), value.slice(20)].join("-").toLowerCase();
+  }
+  return /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
+    ? value.toLowerCase() : null;
+}
+
 function readBeaconForm(form) {
-  const uuid = form.elements.namedItem('uuid').value;
+  const uuid = normalizeBeaconUuid(form.elements.namedItem('uuid').value);
   const major = form.elements.namedItem('major').value;
   const minor = form.elements.namedItem('minor').value;
 
-  const uuidPattern = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
   const majorPattern = /^\d+$/;
   const minorPattern = /^\d+$/;
 
@@ -212,7 +222,7 @@ function readBeaconForm(form) {
   form.elements.namedItem('major').setCustomValidity('');
   form.elements.namedItem('minor').setCustomValidity('');
 
-  if (!uuidPattern.test(uuid)) {
+  if (uuid === null) {
     form.elements.namedItem('uuid').setCustomValidity('Invalid UUID format');
     form.reportValidity();
     form.elements.namedItem('uuid').focus();
@@ -234,7 +244,7 @@ function readBeaconForm(form) {
   }
 
   return {
-    uuid: uuid.toLowerCase(),
+    uuid,
     major: parseInt(major, 10),
     minor: parseInt(minor, 10)
   };
@@ -266,11 +276,20 @@ function renderInstallationUuid(host, uuid, onCopy, onEdit) {
   input.value = uuid;
   input.readOnly = true;
   input.setAttribute("aria-label", "Installation UUID");
-  const copy = node("button", "", "Copy");
+  const copyButton = (label, value) => {
+    const button = node("button", "", label);
+    button.addEventListener("click", () => {
+      // Keep the selected format available for manual copying on HTTP.
+      input.value = value;
+      onCopy(input);
+    });
+    return button;
+  };
+  const copy = copyButton("Copy with hyphens", uuid);
+  const compact = copyButton("Copy without hyphens", uuid.replaceAll("-", ""));
   const edit = node("button", "", "Edit");
-  copy.addEventListener("click", () => onCopy(input));
   edit.addEventListener("click", () => onEdit());
-  host.replaceChildren(node("h3", "", "Installation UUID"), input, copy, edit);
+  host.replaceChildren(node("h3", "", "Installation UUID"), input, copy, compact, edit);
 }
 
 function initialBeaconUuid(defaultUuid, linked) {
@@ -363,7 +382,14 @@ template.innerHTML = `
     #discovery { margin-top: 1.75rem; }
     .box-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
     .box-actions button { border-radius: .7rem; border: 1px solid var(--line); }
-    .box-actions .adopt, .box-actions .retry { color: #21183c; background: var(--violet); }
+    #configuration { padding: 1rem; margin-top: 1rem; }
+    .config-line { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; padding: .65rem 0; border-bottom: 1px solid var(--line); }
+    .config-line label { display:flex; gap:.65rem; flex:1 1 13rem; overflow-wrap:anywhere; }
+    .config-line input { accent-color: var(--violet); }
+    .config-line small { color:var(--muted); }
+    .config-line button { color:var(--violet); font-size:1.2rem; padding:.5rem; min-width:44px; }
+    #configuration .box-actions { margin-top:1rem; }
+    .box-actions .configure, .box-actions .adopt, .box-actions .retry { color: #21183c; background: var(--violet); }
     #box-feedback:not(:empty) { margin: .8rem 0; }
     #box-list, #discovery-list { list-style: none; margin: 0; padding: 0; }
     #discovery-status, .discovery-row { padding: 1rem 1.25rem; }
@@ -459,6 +485,7 @@ template.innerHTML = `
         <div class="heading"><h2 id="boxes-title">Adopted Magic Boxes</h2><span class="count" id="box-count">0</span></div>
         <p id="box-feedback" role="status"></p>
         <ul class="card" id="box-list" hidden></ul>
+        <section id="configuration" class="card" hidden></section>
         <div class="card empty" id="box-empty">
           <svg class="art" viewBox="0 0 120 108" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
             <ellipse cx="60" cy="97" rx="36" ry="5" fill="currentColor" fill-opacity=".12" stroke="none"/>
@@ -490,7 +517,7 @@ template.innerHTML = `
       <div class="context-status"><span id="feedback" role="status"></span>
         <button id="retry-context" type="button" hidden>Refresh beacons</button>
       </div>
-      <p class="context-note">Copy the installation UUID to your beacon app or edit it to use your own. Removing this integration deletes its UUID, beacon associations and local Magic Box credentials. It does not reset your Magic Boxes. Home Assistant areas are preserved.</p>
+      <p class="context-note">Paste or copy the installation UUID with or without hyphens. Removing this integration deletes its UUID, beacon associations and local Magic Box credentials. It does not reset your Magic Boxes. Home Assistant areas are preserved.</p>
     </main>
     <footer>Technology that feels like magic.</footer>
   </div>
@@ -599,10 +626,146 @@ class MagicHome extends HTMLElement {
     }
   }
 
+  async _configure(row) {
+    const session = this._session;
+    const host = this._ui.configuration;
+    const visit = this._visit;
+    const current = () => this._visit === visit && this._session === session &&
+      discoveryVisible(this, session) && this._editing === row;
+    this._editing = row;
+    const close = () => {
+      if (!current()) return;
+      this._editing = null;
+      host.replaceChildren();
+      host.hidden = true;
+    };
+    const request = async fields => {
+      const id = transactionId();
+      const result = await session.connection.sendMessagePromise({
+        type: DOMAIN + "/configuration", transaction_id: id, target: row.id, ...fields
+      });
+      if (result?.transaction_id !== id) throw new Error("Lost response");
+      return result;
+    };
+    const button = (label, fn) => {
+      const b = node("button", "", label);
+      b.type = "button";
+      b.addEventListener("click", fn);
+      return b;
+    };
+    const status = node("p", "context-status", "Reading configuration…");
+    status.setAttribute("role", "status");
+    const title = node("h3", "", row.display_name);
+    const list = node("div");
+    const actions = node("div", "box-actions");
+    const refresh = button("Refresh", () => this._configure(row));
+    const cancel = button("Close", close);
+    host.hidden = false;
+    host.replaceChildren(title, status, list, actions);
+    actions.append(cancel);
+    const failed = error => {
+      if (!current()) return;
+      if (denied(error)) { this._deny(transactionId()); return; }
+      status.textContent = "Could not confirm configuration. Check the Mini and refresh.";
+      actions.replaceChildren(refresh, cancel);
+    };
+    try {
+      const data = await request({});
+      if (!current()) return;
+      const selected = [...data.keys];
+      const rows = new Map(data.rows.map(r => [r.id, r]));
+      const describe = {empty:"Choose rooms and devices in display order.", pending:"Pending restart",
+        applied:"Applied", failed:"Last update failed", changed:"Inventory changed. Review before applying."};
+      status.textContent = (describe[data.phase] || "Unknown") + " · Active revision " + data.active;
+      const paint = () => {
+        list.replaceChildren();
+        const all = [...selected, ...data.rows.filter(r => !selected.includes(r.id)).map(r => r.id)];
+        for (const key of all) {
+          const item = rows.get(key);
+          const line = node("div", "config-line");
+          const label = node("label");
+          const tick = node("input");
+          tick.type = "checkbox";
+          const pos = selected.indexOf(key);
+          tick.checked = pos >= 0;
+          label.append(tick, node("span", "", item.room + " · " + item.label));
+          const badge = node("small", "", item.beacon ? "iBeacon " + item.beacon.major + "/" + item.beacon.minor : "Manual");
+          line.append(label, badge);
+          tick.addEventListener("change", () => {
+            if (tick.checked) selected.push(key);
+            else selected.splice(pos, 1);
+            paint();
+          });
+          if (pos >= 0) {
+            for (const delta of [-1, 1]) {
+              const next = pos + delta;
+              const move = button(delta < 0 ? "↑" : "↓", () => {
+                [selected[pos], selected[next]] = [selected[next], selected[pos]];
+                paint();
+              });
+              move.setAttribute("aria-label", (delta < 0 ? "Move up " : "Move down ") + item.label);
+              move.disabled = next < 0 || next >= selected.length;
+              line.append(move);
+            }
+          }
+          list.append(line);
+        }
+        if (!all.length) list.append(node("p", "", "No assigned climate entities available."));
+      };
+      paint();
+      const apply = button("Apply", async () => {
+        if (!current() || session.boxBusy) return;
+        if (!window.confirm(selected.length ? "Apply configuration and restart this Mini?" :
+          "Remove every assignment and restart this Mini?")) return;
+        session.boxBusy = true;
+        for (const control of host.querySelectorAll("input,button")) control.disabled = true;
+        status.textContent = "Sending configuration…";
+        try {
+          const result = await request({keys: selected, stamp: data.stamp});
+          if (!current()) return;
+          status.textContent = "Revision " + result.revision + " pending. Waiting for the Mini…";
+          for (let i = 0; i < 12 && current(); i++) {
+            await new Promise(resolve => setTimeout(resolve, 3500));
+            if (!current()) return;
+            // Polling discovery must continue while the Mini reboots.
+            session.boxBusy = false;
+            this._pollDiscovery(session);
+            try {
+              const updated = await request({});
+              if (!current()) return;
+              if (updated.phase === "applied" && updated.active === result.revision) {
+                status.textContent = "Applied · Active revision " + updated.active;
+                return;
+              }
+              if (["changed", "failed"].includes(updated.phase)) {
+                status.textContent = describe[updated.phase];
+                return;
+              }
+            } catch (error) { if (denied(error)) throw error; }
+          }
+          if (current()) status.textContent = "Pending confirmation. Refresh after reconnection.";
+        } catch (error) { failed(error); }
+        finally {
+          session.boxBusy = false;
+          if (current()) {
+            cancel.disabled = false;
+            actions.replaceChildren(refresh, cancel);
+            this._pollDiscovery(session);
+          }
+        }
+      });
+      apply.className = "adopt";
+      actions.replaceChildren(apply, cancel);
+    } catch (error) { failed(error); }
+  }
+
   async _boxAction(row, action) {
     const session = this._session;
     if (!discoveryVisible(this, session) || session.boxBusy) return;
     const id = transactionId();
+    if (action === "configure") return this._configure(row);
+    this._editing = null;
+    if (this._ui.configuration) this._ui.configuration.hidden = true;
     const request = {type: DOMAIN + "/adoption/action", transaction_id: id, target: row.id, action};
     if (action === "rename") {
       const name = window.prompt("Magic Box name", row.display_name)?.trim();
@@ -667,6 +830,11 @@ class MagicHome extends HTMLElement {
   }
 
   _resetDiscovery() {
+    this._editing = null;
+    if (this._ui.configuration) {
+      this._ui.configuration.replaceChildren();
+      this._ui.configuration.hidden = true;
+    }
     this._visit++;
     if (this._ui["box-feedback"]) this._ui["box-feedback"].textContent = "";
     clearTimeout(this._pollTimer);
@@ -1068,7 +1236,8 @@ _contextStatus(text, retry = false) {
       if (session.saving || !session.context || session.draft !== draft) return;
       const beacon = area === null ? null : readBeaconForm(form);
       if (area !== null && !beacon) return;
-      if (area === null && !/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(uuid.value)) {
+      const installationUuid = area === null ? normalizeBeaconUuid(uuid.value) : null;
+      if (area === null && installationUuid === null) {
         uuid.setCustomValidity("Enter a valid UUID.");
         uuid.reportValidity();
         uuid.focus();
@@ -1081,7 +1250,7 @@ _contextStatus(text, retry = false) {
       }
       if (linked && !confirmReplace((text) => window.confirm(text))) return;
       const op = area === null ? "set_default_uuid" : linked ? "replace" : "add";
-      this._saveContext(session, op, area, draft.revision, beacon ?? uuid.value.toLowerCase());
+      this._saveContext(session, op, area, draft.revision, beacon ?? installationUuid);
     });
     host.replaceChildren(form);
     (form.elements.namedItem("major") ?? uuid).focus();
