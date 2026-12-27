@@ -1,0 +1,27 @@
+# Magic Automation Manager License
+
+Version 1.0 · Proprietary software · No license fee
+
+Copyright (c) 2026 Maximiliano R A Santos Tecnologia da Informacao LTDA. All rights reserved in its original work, subject to the permissions below.
+
+## Scope
+
+Maximiliano R A Santos Tecnologia da Informacao LTDA (“we”) licenses its original Magic Automation Manager (MAM) integration, including its distributed Python files, browser panel and accompanying first-party resources, to owners and their authorized integrators. The grant applies to copies obtained through our official channels. Files delivered in readable form remain subject to these terms.
+
+## Permitted use
+
+You may download, inspect, install, run, configure, update, back up and restore MAM on Home Assistant systems you own or administer with permission. You may use documented interfaces, create your own automations and configurations, and use MAM to publish authorized controls and official firmware updates. No MAM license fee, recurring authorization or commercial limit on the number of installations, rooms, devices or entities applies.
+
+You may provide paid installation and support, stage private installation copies, and supply a commissioned Home Assistant system with MAM installed. Give the customer these terms, all applicable notices and administrative control. Customers receive their own grant directly under these terms. They may continue using MAM after changing integrators.
+
+## Distribution and changes
+
+Obtain standalone installation packages from official distribution channels. Keep copyright and license notices intact. Outside the permissions above, our written permission is required to redistribute our code, host a mirror, sublicense it, sell copies as standalone software, modify our implementation or publish a derivative integration. Editing Home Assistant configuration, writing independent automations and changing supported settings are permitted.
+
+## Separate products and protected rights
+
+Home Assistant, third-party integrations, firmware, separately licensed controls and visual marks retain their own terms. Preserve the license and attribution of any embedded MIT control. No Premium entitlement is included in the MAM license. A subscription ending does not disable MAM or previously deployed Premium functionality.
+
+You retain your rights in your own configuration and data. Protect credentials, customer backups and administrative access. Remove access when authorization ends. Local service dependencies and hardware limits may affect operation.
+
+To the extent permitted by law, MAM is supplied as available without additional implied warranties. These terms preserve mandatory rights and remedies, separately agreed support and any rights granted under third-party licenses.
