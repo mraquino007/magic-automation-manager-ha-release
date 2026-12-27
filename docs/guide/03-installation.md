@@ -2,10 +2,15 @@
 
 ## 3.1 Downloading the Installation Package
 
-Installing MAM means copying one complete integration folder into Home Assistant and restarting it. You will add the integration in Chapter 4.
+Back up Home Assistant before installing. Choose one installation method. If you already have a working Mini, keep its Home Assistant integration entry and its pairing.
+
+**HACS custom repository** · If HACS is already installed, open HACS → ⋮ → Custom repositories. Add `https://github.com/mraquino007/magic-automation-manager-ha-release` as **Integration**. Find **Magic Automation Manager**, select **Download** and verify v0.0.6. Restart Home Assistant and continue to [Chapter 4](04-dashboard.md). If this version is missing, stop and check the repository URL. This pilot has been tested with the manual ZIP. HACS installation still needs verification on a live system.
+
+**Manual installation** · Follow the steps below. For an existing manual install, back up the current integration folder outside `custom_components`, replace only that folder with the verified version, then check configuration and restart. Keep the existing integration entry. If the upgrade fails, restore your backup.
+
 1. Create a backup under **Settings → System → Backups**. Keep a copy you can restore.
-2. Obtain the approved Sprint 008 component from the person maintaining your installation. For a published package, check the [GitHub releases](https://github.com/mraquino007/magic-automation-manager-ha-release/releases) for an explicit match to the instructions and the Mini build. If the only option is v0.0.5, request the matching package before continuing.
-3. Download the installation archive and checksum supplied for that build. Skip GitHub's automatic source archives. Compare the file's SHA-256 with the supplied checksum. Stop if the values differ.
+2. Open the [v0.0.6 release](https://github.com/mraquino007/magic-automation-manager-ha-release/releases/tag/v0.0.6) for Mini build 803.
+3. Download [MAM-0.0.6.zip](https://github.com/mraquino007/magic-automation-manager-ha-release/releases/download/v0.0.6/MAM-0.0.6.zip) and [SHA256SUMS](https://github.com/mraquino007/magic-automation-manager-ha-release/releases/download/v0.0.6/SHA256SUMS). Skip the automatic source archives. Check the ZIP against the supplied SHA-256 before extracting it. Stop if the hashes differ.
 
 On a Mac, open Terminal, type `shasum -a 256 ` followed by a space, drag the ZIP into the window and press Return. On Windows, open PowerShell, type `Get-FileHash ` followed by a space, drag the ZIP into the window and press Enter. Compare the full hash, ignoring letter case.
 

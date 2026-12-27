@@ -20,8 +20,10 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import floor_registry as fr
 
-from .configuration import configure
+from . import control_delivery, firmware, lighting, lighting_access, unified
+from .configuration import catalog, configure, digest, document
 from .adoption import Adoption, ambiguous, opaque
+from .audit import Operation
 from .const import DOMAIN
 from .context_store import async_apply, async_set_default_uuid
 from .discovery_state import Row
@@ -835,7 +837,7 @@ def _public_row(row: Row, secret: bytes) -> dict[str, str]:
 
 
 def _discovery_snapshot(runtime: Any, secret: bytes, transaction_id: str,
-                        adoption: Adoption | None = None) -> dict[str, Any]:
+                        adoption: Adoption | None = None, labels=None) -> dict[str, Any]:
     """Never expose storage, credentials, product IDs or network routes."""
     degraded = runtime is None
     rows = ()
@@ -860,7 +862,12 @@ def _discovery_snapshot(runtime: Any, secret: bytes, transaction_id: str,
     result = {"transaction_id": transaction_id, "rows": public,
               "status": "degraded" if degraded else "found" if public else "empty"}
     if adoption:
-        result["bindings"] = adoption.public(secret, rows)
+        bindings = adoption.public(secret, rows, labels)
+        # Keep the original five-field binding contract intact.
+        readings = {b["id"]: b.pop("diagnostics") for b in bindings if "diagnostics" in b}
+        result["bindings"] = bindings
+        if readings:
+            result["diagnostics"] = readings
     return result
 
 
@@ -869,13 +876,15 @@ def _discovery_snapshot(runtime: Any, secret: bytes, transaction_id: str,
     vol.Required("target"): str,
     vol.Optional("keys"): vol.All([str], vol.Length(max=128)),
     vol.Optional("stamp"): str,
+    vol.Optional("firmware"): vol.In(("status", "install")),
+    vol.Optional("display"): vol.In(("status", "standard", "amber", "lighting")),
     vol.Required("transaction_id"): str,
 })
 @decorators.async_response
 async def _configure(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    request = {k: v for k, v in msg.items() if k not in ("target", "keys", "stamp")}
+    request = {k: v for k, v in msg.items() if k not in ("target", "keys", "stamp", "display", "firmware")}
     transaction_id = _validate_request(hass, connection, request)
     if transaction_id is None:
         return
@@ -889,7 +898,11 @@ async def _configure(
         _deny_discovery(connection, msg["id"], transaction_id)
         return
     try:
-        result = await configure(hass, state, session.secret, msg, authorized, build_inventory)
+        async with Operation(state["adoption"].journal, connection.user, transaction_id) as audit:
+            if "firmware" in msg:
+                result = await firmware.update(hass, state, session.secret, msg, authorized, audit)
+            else:
+                result = await configure(hass, state, session.secret, msg, authorized, build_inventory, audit)
     except Exception:
         result = None
     if not await authorized():
@@ -928,8 +941,9 @@ async def _adoption_action(
     try:
         if ("name" in msg) != (msg["action"] == "rename"):
             raise ValueError("Invalid fields")
-        await state["adoption"].action(state.get("discovery"), session.secret, msg["target"],
-                                       msg["action"], msg.get("name"), authorized)
+        async with Operation(state["adoption"].journal, connection.user, transaction_id) as audit:
+            await state["adoption"].action(state.get("discovery"), session.secret, msg["target"],
+                                           msg["action"], msg.get("name"), authorized, audit)
     except Exception:
         failed = True
     if not await authorized():
@@ -971,8 +985,25 @@ async def _discovery_list(
         try:
             await adoption.refresh(state.get("discovery"), authorized)
         except Exception:
-            adoption.online.clear()
-    result = _discovery_snapshot(state.get("discovery"), session.secret, transaction_id, adoption)
+            # A failed probe must not invalidate healthy peers. Their samples expire independently.
+            log(_LOGGER, logging.WARNING, transaction_id, _COMPONENT, "Device refresh unavailable")
+    def labels(product, record):
+        if "unified" in record:
+            return tuple(room["label"] for room in record["unified"]["profile"]["rooms"])
+        # Bind the display index to the exact document the Mini applied.
+        try:
+            layout = record["layout"]
+            rows = catalog(hass, build_inventory(hass), state["context"], product, context_rooms=True)
+            raw = document(product, layout["revision"], rows, layout["keys"])
+            if digest(raw) == layout["sha256"]:
+                return tuple(
+                    {rows[k]["group"]: rows[k]["room"] for k in layout["keys"]}.values()
+                )
+        except (KeyError, ValueError, TypeError):
+            pass
+        return ()
+
+    result = _discovery_snapshot(state.get("discovery"), session.secret, transaction_id, adoption, labels)
     if not await _discovery_admin(hass, connection) or not _live(
         hass, state, connection, session
     ):
@@ -982,8 +1013,203 @@ async def _discovery_list(
 
 
 @callback
+@decorators.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/audit/list",
+    vol.Required("transaction_id"): str,
+})
+@decorators.async_response
+async def _audit_list(hass, connection, msg):
+    tx = _validate_request(hass, connection, msg)
+    if tx is None:
+        return
+    state = hass.data[DOMAIN]
+    session = _discovery_session(connection, state)
+
+    async def allowed():
+        return await _discovery_admin(hass, connection) and _live(hass, state, connection, session)
+
+    if not await allowed():
+        _deny_discovery(connection, msg["id"], tx)
+        return
+    try:
+        events = await state["adoption"].journal.access()
+    except Exception:
+        events = None
+    if not await allowed():
+        _deny_discovery(connection, msg["id"], tx)
+    elif events is None:
+        _send_error(connection, msg["id"], tx, "audit_failed", "History unavailable")
+    else:
+        connection.send_result(msg["id"], dict(transaction_id=tx, events=events))
+
+
+@decorators.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/lighting/list",
+    vol.Required("transaction_id"): str,
+})
+@decorators.async_response
+async def _lighting_list(hass, connection, msg):
+    tx = _validate_request(hass, connection, msg)
+    if tx is None:
+        return
+    state = hass.data[DOMAIN]
+    session = _discovery_session(connection, state)
+
+    async def allowed():
+        return await _discovery_admin(hass, connection) and _live(hass, state, connection, session)
+
+    if not await allowed():
+        _deny_discovery(connection, msg["id"], tx)
+        return
+    try:
+        rows = lighting.inventory(hass)
+    except Exception:
+        rows = None
+    if not await allowed():
+        _deny_discovery(connection, msg["id"], tx)
+    elif rows is None:
+        _send_error(connection, msg["id"], tx, "lighting_failed", "Lighting unavailable")
+    else:
+        connection.send_result(msg["id"], dict(transaction_id=tx, rows=rows))
+
+
+@decorators.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/lighting/access",
+    vol.Required("transaction_id"): str,
+    vol.Required("target"): str,
+    vol.Required("action"): vol.In(("review", "authorize", "revoke")),
+    vol.Optional("token"): str,
+    vol.Optional("confirm"): bool,
+    vol.Optional("designate"): bool,
+})
+@decorators.async_response
+async def _lighting_access(hass, connection, msg):
+    request = {k: msg[k] for k in _REQUEST_FIELDS}
+    tx = _validate_request(hass, connection, request)
+    if tx is None:
+        return
+    state = hass.data[DOMAIN]
+    session = _discovery_session(connection, state)
+
+    async def allowed():
+        return await _discovery_admin(hass, connection) and _live(hass, state, connection, session)
+
+    if not await allowed():
+        _deny_discovery(connection, msg["id"], tx)
+        return
+    try:
+        async with Operation(state["adoption"].journal, connection.user, tx) as audit:
+            result = await lighting_access.manage(
+                hass, state, session.secret, msg, allowed, build_inventory, audit)
+    except Exception:
+        result = None
+    if not await allowed():
+        _deny_discovery(connection, msg["id"], tx)
+    elif result is None:
+        _send_error(connection, msg["id"], tx, "lighting_failed", "Review lighting access again")
+    else:
+        connection.send_result(msg["id"], dict(transaction_id=tx, **result))
+
+
+@decorators.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/controls/draft",
+    vol.Required("transaction_id"): str,
+    vol.Required("target"): str,
+    vol.Optional("selection"): [str],
+})
+@decorators.async_response
+async def _control_draft(hass, connection, msg):
+    """Preview an ordered selection without writing a profile or contacting a Mini."""
+    tx = _validate_request(hass, connection, {k: msg[k] for k in _REQUEST_FIELDS})
+    if tx is None:
+        return
+    state = hass.data[DOMAIN]
+    session = _discovery_session(connection, state)
+
+    async def allowed():
+        return await _discovery_admin(hass, connection) and _live(hass, state, connection, session)
+
+    def project():
+        return unified.draft(hass, state["adoption"], session.secret, msg["target"],
+                             msg.get("selection", []), build_inventory)
+
+    if not await allowed():
+        _deny_discovery(connection, msg["id"], tx)
+        return
+    try:
+        areas = project()
+        if not await allowed():
+            _deny_discovery(connection, msg["id"], tx)
+            return
+        if areas != project():
+            raise ValueError("Inventory changed")
+    except (KeyError, ValueError, TypeError):
+        _send_error(connection, msg["id"], tx, "draft_failed", "Refresh controls")
+        return
+    connection.send_result(msg["id"], dict(transaction_id=tx, areas=areas))
+
+
+async def _publisher(hass, connection, msg):
+    tx = _validate_request(hass, connection, {k: msg[k] for k in _REQUEST_FIELDS})
+    if tx is None:
+        return
+    state = hass.data[DOMAIN]
+    session = _discovery_session(connection, state)
+
+    async def allowed():
+        return await _discovery_admin(hass, connection) and _live(hass, state, connection, session)
+
+    if not await allowed():
+        _deny_discovery(connection, msg["id"], tx)
+        return
+    try:
+        async with Operation(state["adoption"].journal, connection.user, tx) as audit:
+            result = await control_delivery.operate(hass, state, session.secret, msg, allowed,
+                                                    build_inventory, audit)
+    except Exception:
+        result = None
+    if not await allowed():
+        _deny_discovery(connection, msg["id"], tx)
+    elif result is None:
+        _send_error(connection, msg["id"], tx, "publication_failed", "Review device and controls")
+    else:
+        connection.send_result(msg["id"], dict(transaction_id=tx, **result))
+
+
+_CONTROL_FIELDS = {vol.Required("target"):str, vol.Required("transaction_id"):str}
+
+
+@decorators.websocket_command({**_CONTROL_FIELDS, vol.Required("type"): f"{DOMAIN}/controls/editor"})
+@decorators.async_response
+async def _editor(hass, connection, msg):
+    await _publisher(hass, connection, msg)
+
+
+@decorators.websocket_command({**_CONTROL_FIELDS, vol.Required("type"): f"{DOMAIN}/controls/check"})
+@decorators.async_response
+async def _check_controls(hass, connection, msg):
+    await _publisher(hass, connection, msg)
+
+
+@decorators.websocket_command({
+    **_CONTROL_FIELDS, vol.Required("type"): f"{DOMAIN}/controls/publish",
+    vol.Required("selection"): [str], vol.Required("contexts"): [str],
+    vol.Required("removed"): [str], vol.Required("stamp"): str,
+})
+@decorators.async_response
+async def _publish_controls(hass, connection, msg):
+    await _publisher(hass, connection, msg)
+
+
 def register_commands(hass: HomeAssistant) -> None:
     """Register process-scoped commands during domain initialization."""
+    websocket_api.async_register_command(hass, _editor)
+    websocket_api.async_register_command(hass, _publish_controls)
+    websocket_api.async_register_command(hass, _check_controls)
+    websocket_api.async_register_command(hass, _control_draft)
+    websocket_api.async_register_command(hass, _lighting_access)
+    websocket_api.async_register_command(hass, _lighting_list)
+    websocket_api.async_register_command(hass, _audit_list)
     websocket_api.async_register_command(hass, _discovery_list)
     websocket_api.async_register_command(hass, _adoption_action)
     websocket_api.async_register_command(hass, _configure)

@@ -7,6 +7,14 @@ import re
 from uuid import UUID
 
 SERVICE = "_magicbox._tcp.local."
+# Exact release identifiers. Each group adds support for an earlier feature.
+DIAGNOSTIC_FIRMWARE = frozenset({"0.0.6-dev"})
+LIVE_FIRMWARE = DIAGNOSTIC_FIRMWARE | frozenset({"0.0.5-dev", "0.0.5"})
+CONTEXT_FIRMWARE = LIVE_FIRMWARE | {"0.0.4-dev"}
+PROFILE_FIRMWARE = CONTEXT_FIRMWARE | {"0.0.3-dev"}
+ADOPTION_FIRMWARE = PROFILE_FIRMWARE | {"0.0.2-dev"}
+DISCOVERY_FIRMWARE = ADOPTION_FIRMWARE | {"0.0.1"}
+
 _PRIVATE = tuple(
     IPv4Network(cidr) for cidr in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
 )
@@ -157,7 +165,7 @@ def _identity(fields: dict[str, str]) -> str:
         fields["firmware"] == "0.0.1" and fields["owned"] != "0"
     ):
         raise Rejected("Invalid discovery state")
-    if (fields["model"], fields["protocol"]) != ("MINI", "1") or fields["firmware"] not in ("0.0.1", "0.0.2-dev", "0.0.3-dev", "0.0.4-dev", "0.0.5-dev"):
+    if (fields["model"], fields["protocol"]) != ("MINI", "1") or fields["firmware"] not in DISCOVERY_FIRMWARE:
         raise Unsupported("Unsupported Mini release")
     uuid_str = fields["uuid"]
     try:

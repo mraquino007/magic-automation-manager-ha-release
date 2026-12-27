@@ -3,13 +3,13 @@
 
 Bring your first Home Assistant control to a Magic Box Mini. Start with one room and one lamp. Beacons are optional.
 
-> **Sprint 008 preview.** Use the matching Manager package and Mini firmware supplied by your maintainer. The public v0.0.5 ZIP does not include unified publishing, even though both Manager builds display 0.0.5.
+> **Initial Boot** · [Manager v0.0.6](https://github.com/mraquino007/magic-automation-manager-ha-release/releases/tag/v0.0.6) supports unified publishing to [Mini build 803](https://magichomeautomation.github.io/). The Mini reports firmware 0.0.6-dev and uses a laboratory key for OTA updates. Use this pair only for the pilot.
 
 ## 1. Prerequisites
 Check that you can operate the lamp from Home Assistant (HA) and that it belongs to the right area. Have administrator access, a current HA backup, a configured Mini with power, a phone and private 2.4 GHz Wi-Fi.
 
 ## 2. Download and Install
-1. Get the matching installation ZIP from your maintainer or a [release explicitly supporting this workflow](https://github.com/mraquino007/magic-automation-manager-ha-release/releases). Verify the checksum and extract it on your computer.
+1. Download [MAM-0.0.6.zip](https://github.com/mraquino007/magic-automation-manager-ha-release/releases/download/v0.0.6/MAM-0.0.6.zip) and [SHA256SUMS](https://github.com/mraquino007/magic-automation-manager-ha-release/releases/download/v0.0.6/SHA256SUMS). Verify the checksum and extract the ZIP on your computer. For an upgrade or a HACS installation, follow the illustrated installation guide below.
 2. Open the HA folder containing `configuration.yaml`. Create `custom_components` there if needed. Copy the entire extracted `magic_automation_manager` folder into it. Check for `custom_components/magic_automation_manager/manifest.json`. If MAM already exists, stop and check compatibility.
 3. Check the HA configuration and restart Home Assistant. Under **Settings → Devices & services → Add integration**, search for **Magic Automation Manager**. Select it, then **Submit → Finish**. Open **Magic Home** in the sidebar and check **Areas**.
 

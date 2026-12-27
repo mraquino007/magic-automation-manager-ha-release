@@ -1,6 +1,6 @@
 # Magic Home · Integrator Guide
 
-**Sprint 008 · Review edition** — Start with a working Home Assistant installation and follow Chapters 1–6 to operate your first device. Add beacons later if useful.
+**Initial Boot · Manager v0.0.6 and Mini build 803** — Start with a working Home Assistant installation and follow Chapters 1–6 to operate your first device. Add beacons later if useful.
 
 - [1. What is Magic Home?](01-intro.md)
 - [2. Before You Begin](02-preparation.md)

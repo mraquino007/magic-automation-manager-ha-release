@@ -11,6 +11,7 @@ from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
+from .audit import store as audit_store
 from .adoption import Adoption, binding_store
 from .const import DOMAIN
 from .context_store import Context, async_initialize_context, make_store
@@ -269,9 +270,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             state["discovery"] = discovery
         state["ready"] = True
         if state["discovery"] is not None:
-            session = live_climate.Session(hass, state, hass.config.path(".mam-climate-dev"))
-            state["live_task"] = hass.async_create_background_task(
-                session.run(), "MAM climate", eager_start=False)
+            live_climate.start(hass, state, hass.config.path(".mam-climate-dev"))
     except Exception as error:
         state["ready"] = False
         state["owned"] = False
@@ -395,5 +394,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Remove only this installation's context after permanent removal."""
+    await audit_store(hass, entry.entry_id).async_remove()
     await binding_store(hass, entry.entry_id).async_remove()
     await make_store(hass, entry.entry_id).async_remove()

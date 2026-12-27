@@ -81,7 +81,7 @@ def _context(pair: list[str], pin: str | None) -> SSL.Context:
 
 
 def _exchange(sock: socket.socket, conn: SSL.Connection, address: str, route: str,
-              payload: bytes, pin: str | None, reuse=False) -> tuple[int, dict, str]:
+              payload: bytes, pin: str | None, reuse=False, transfer=None) -> tuple[int, dict, str]:
     deadline = time.monotonic() + 3
 
     def io(fn: Callable, *args):
@@ -104,7 +104,7 @@ def _exchange(sock: socket.socket, conn: SSL.Connection, address: str, route: st
     if pin is not None and not hmac.compare_digest(seen, pin):
         raise PermissionError()
     http = h11.Connection(h11.CLIENT, max_incomplete_event_size=2048)
-    headers = [(b"Content-Length", str(len(payload)).encode()), (b"Connection", b"keep-alive" if route == "sync" else b"close"),
+    headers = [(b"Content-Length", str(len(payload)).encode()), (b"Connection", b"keep-alive" if route == "sync" or transfer else b"close"),
                (b"Content-Type", b"application/json"), (b"Host", f"{address}:{PORT}".encode())]
     first = h11.Request(method="POST" if payload else "GET", target="/v1/" + route, headers=headers)
     for event in (first, h11.Data(data=payload), h11.EndOfMessage()):
@@ -136,6 +136,20 @@ def _exchange(sock: socket.socket, conn: SSL.Connection, address: str, route: st
             result = json.loads(response.decode(), object_pairs_hook=_unique_object)
             if not isinstance(result, dict):
                 raise ValueError("Invalid response")
+            if transfer and status == 200 and result == {"ready": True}:
+                image, authorize = transfer
+                authorize()
+                deadline = time.monotonic() + 210
+                for offset in range(0, len(image), 16384):
+                    part = image[offset:offset+16384]
+                    if (offset and offset % 262144 == 0) or offset+len(part) == len(image):
+                        authorize()
+                    while part:
+                        sent = io(conn.send, part)
+                        if sent <= 0:
+                            raise EOFError()
+                        part = part[sent:]
+                return status, result, seen
             return status, result, seen
         else:
             raise ValueError("Unexpected response")
@@ -144,8 +158,12 @@ def _exchange(sock: socket.socket, conn: SSL.Connection, address: str, route: st
 def request(address: str, pair: list[str], route: str, body: dict | None,
             pin: str | None) -> tuple[int, dict, str]:
     """One request on a new socket. The address comes from validated discovery."""
-    config = route in ("config/status", "config/begin", "config/chunk", "config/commit", "config/abort")
-    if not config and route not in ("capabilities", "status", "claim", "release"):
+    config = route in ("config/fw-status", "config/status", "config/begin", "config/chunk", "config/commit", "config/abort",
+                       "config/ui-status", "config/ui-begin", "config/ui-chunk",
+                       "config/ui-commit", "config/ui-abort", "config/pub-status", "config/pub-begin",
+                       "config/pub-chunk", "config/pub-abort", "config/pub-commit",
+                       "config/pub-confirm", "config/pub-revert")
+    if not config and route not in ("capabilities", "status", "claim", "release", "diagnostics"):
         raise ValueError("Unknown route")
     if route != "capabilities" and not pin:
         raise PermissionError()
@@ -158,6 +176,33 @@ def request(address: str, pair: list[str], route: str, body: dict | None,
         conn = SSL.Connection(ctx, sock)
         conn.set_connect_state()
         return _exchange(sock, conn, address, route, payload, pin)
+
+
+def push_firmware(address, pair, pin, manifest, image, authorize):
+    if not pin or not 256 <= len(image) <= 4194304:
+        raise ValueError("Invalid transfer")
+    payload = json.dumps({"manifest": manifest}, separators=(",", ":")).encode()
+    if len(payload) > LIMIT:
+        raise ValueError("Invalid firmware manifest")
+    ctx = _context(pair, pin)
+    with socket.create_connection((str(IPv4Address(address)), PORT), timeout=4) as sock:
+        sock.setblocking(False)
+        conn = SSL.Connection(ctx, sock)
+        conn.set_connect_state()
+        status, result, _ = _exchange(sock, conn, address, "config/fw-begin", payload,
+                                      pin, transfer=(image, authorize))
+        if status != 200 or result != {"ready": True}:
+            raise ValueError("Firmware refused")
+        # Allow the device to finish the flash operation before closing TLS.
+        deadline = time.monotonic()+65
+        while time.monotonic() < deadline:
+            try:
+                if not conn.recv(1024):
+                    break
+            except SSL.WantReadError:
+                select.select([sock], [], [], 1)
+            except SSL.ZeroReturnError:
+                break
 
 
 class LivePeer:

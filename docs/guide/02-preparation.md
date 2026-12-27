@@ -8,7 +8,7 @@ In HA, a room is an **area**. An **entity** is one controllable function, such a
 
 The illustrated installation uses Home Assistant Core 2026.12.2 in English. Menu labels may vary. Use one running HA instance and one MAM entry for this setup.
 
-> **Check the package before you begin.** This edition covers Sprint 008 with unified publishing. Both the development component and the older public v0.0.5 ZIP display 0.0.5. Only use the matching Sprint 008 component supplied by your maintainer. The older ZIP lacks this workflow.
+> **Check the package before you begin.** Use Manager v0.0.6 with Mini build 803. The older v0.0.5 release lacks unified control publishing.
 
 ## 2.2 Network Requirements
 
@@ -20,7 +20,7 @@ If a network administrator manages the site, ask them to allow local mDNS discov
 
 Use a Mini with compatible firmware already installed. The tested board is the Waveshare ESP32-S3-Touch-AMOLED-2.16 with a 480 × 480 display, 16 MiB flash and 8 MiB PSRAM. Have a USB power cable and a phone with a QR scanner nearby.
 
-A bare board needs preparation by the hardware maintainer. See [Chapter 8](08-management.md) for the tested builds. The firmware version alone cannot identify the memory layout.
+For a blank compatible board, use the [Mini web installer](https://magichomeautomation.github.io/). The installer also recognizes specific factory images. Do not erase a configured Mini. See [Chapter 8](08-management.md) for the tested builds.
 
 
 
@@ -43,7 +43,7 @@ Ask the owner which outputs each Mini may operate. Selecting a switch grants acc
 ## 2.6 Pre-installation Checklist
 - [ ] HA opens and the target device responds to HA.
 - [ ] The area, entity ID and actual output match.
-- [ ] The maintainer has confirmed the Manager package and Mini build.
+- [ ] You have confirmed Manager v0.0.6 and Mini build 803.
 - [ ] You have administrator access, a current restorable backup and a restart window.
 - [ ] The Mini has power. Your phone can join the site's 2.4 GHz network.
 - [ ] You know which control to test and how to restore its initial state.
