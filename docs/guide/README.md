@@ -12,6 +12,6 @@
 - [8. Managing Your Magic Boxes](08-management.md)
 - [9. Troubleshooting and Recovery](09-troubleshooting.md)
 
-**Illustrations.** The installation screens show the shared HA setup steps on an isolated Core 2026.12.2 installation using the earlier package. The adoption, status and publishing screens use the Sprint 008 panel with sample data. Mini screens are firmware simulator renders with Portuguese labels. Colors and room names can vary.
+**Illustrations.** The manual installation screens show the shared HA setup steps on an isolated Core 2026.12.2 installation using the earlier package. The adoption, status and publishing screens use the Sprint 008 panel with sample data. Mini screens are firmware simulator renders with Portuguese labels. Colors and room names can vary.
 
 [Quick Start](Quick-Start.md)

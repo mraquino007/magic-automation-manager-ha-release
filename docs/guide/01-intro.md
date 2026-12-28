@@ -38,9 +38,9 @@ Follow the steps in order. If you already have Magic Home, start by checking the
 
 [**01** · Start with a working Home Assistant installation](02-preparation.md)<br>
 ↓<br>
-[**02** · Download Magic Automation Manager](03-installation.md)<br>
+[**02** · Add the Manager repository in Marketplace](03-installation.md)<br>
 ↓<br>
-[**03** · Install the integration files](03-installation.md)<br>
+[**03** · Install and set up the integration](03-installation.md)<br>
 ↓<br>
 [**04** · Open Magic Home](04-dashboard.md)<br>
 ↓<br>

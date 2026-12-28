@@ -23,7 +23,7 @@ The QR contains temporary network credentials. Keep it private. The setup sessio
 
 ## 5.4 Discovering Magic Boxes
 
-Open **Magic Home → Magic Boxes → Discovered Magic Boxes**. Compare the displayed name with the name on the Mini. The last characters help distinguish similar units. If two names look alike, connect one new Mini at a time.
+Open **Magic Home → Magic Boxes → Discovered Magic Boxes**. If the list stays empty, check the Mini and Home Assistant addresses in the router. [Check the subnet](09-troubleshooting.md#93-discovery-and-adoption-issues) before resetting anything. If the list stays empty, check the Mini and Home Assistant addresses in the router. [Check the subnet](09-troubleshooting.md#93-discovery-and-adoption-issues) before resetting anything. Compare the displayed name with the name on the Mini. The last characters help distinguish similar units. If two names look alike, connect one new Mini at a time.
 
 ![Available Mini with the Adopt button](images/adopt.png)
 
@@ -39,7 +39,9 @@ Expand the newly adopted device. Choose **Rename**, enter a recognizable name su
 
 ## 5.7 Verifying Device Connectivity
 
-Look at **Last contact** and **Last sync**. Leave the panel open long enough to see both readings advance. A matching room or battery value alone may be an older reading.
+Expand the Mini and wait for **Current readings**. The first reading may take a few seconds. Check that **Last contact** advances and **Wi-Fi** shows **Connected**. Reload the page and confirm that the same Mini still shows **Adopted · Online**.
+
+Before the first publication, both revisions can show **Not configured** and **Last sync** can show **Not confirmed**. These values alone do not indicate a failed adoption. Open **Configure** to review the available rooms. If every room has zero eligible controls, close the editor and check the assignments in Home Assistant before publishing.
 
 > **Ready to publish** — You can identify the Mini by name, it is online and its readings are current. An adopted Mini can still have an empty selection.
 

@@ -2,6 +2,12 @@
 
 ## 9.1 Installation Issues
 
+**Marketplace cannot find the Manager.** Add the [repository link](03-installation.md#31-install-from-marketplace) before searching. If the first-use warning returns you to the catalog, open **Add from link** again. Check that GitHub is connected. If the code expired, start the connection again and use the new code.
+
+**Marketplace says Installed but Magic Home is missing.** Check **Settings → Devices & services**. If the Manager has no entry, [finish setup](04-dashboard.md#41-adding-the-integration). Otherwise reopen the sidebar and reload the browser once. Keep the existing entry and its bindings.
+
+**Manual ZIP installation**
+
 **Symptom** — Magic Automation Manager is missing from Add integration or HA fails to restart.
 
 **Possible causes** — The ZIP is still compressed, the directory is nested twice, files are missing or the package is incompatible.
@@ -21,6 +27,13 @@
 **Expected result** — The temporary network closes and the Mini waits for adoption.
 
 ## 9.3 Discovery and Adoption Issues
+
+**The Mini is waiting for adoption but the list is empty.** Manager v0.0.6 checks the advertised IPv4 address against the enabled Home Assistant interfaces. Forwarding mDNS between VLANs and allowing HTTP alone will not make a Mini on a different subnet eligible.
+
+1. Compare the Mini’s DHCP lease with **Settings → System → Network** in Home Assistant. Use the subnet prefix when comparing addresses.
+2. If the Mini joined the wrong network, wake it. On build 803, hold **Aguardando adoção** (Waiting for adoption) for three seconds, then release. Scan the new QR code and choose a 2.4 GHz network on the Home Assistant subnet. Leave the reset control alone.
+3. If the subnet matches, check wireless client isolation and the [local network requirements](02-preparation.md#22-network-requirements). Return to **Magic Home → Magic Boxes** and wait for **Available**.
+
 
 **Symptom** — The Mini is missing, marked unavailable or adoption does not finish.
 
@@ -49,6 +62,8 @@
 **Possible causes** — Wrong Manager package, changed inventory, excessive selection size or an interrupted restart.
 
 **Resolution** — Verify package origin before making changes. Reopen **Configure → Refresh** and inspect the active selection. Check the totals and shorten long names. The encoded limits are 8,192 bytes for the profile, 4,128 for layout and 12,032 combined. If the previous selection returned, review it before retrying. If neither revision is confirmed, stop and record both numbers.
+
+**Previous controls restored. Review and try again.** Wait until the pending operation has ended. Refresh, reopen **Configure**, recheck the entire selection and publish once. If the message returns, record both revisions and the last sync time before further changes.
 
 **Expected result** — The intended controls appear and both revisions match for that Mini.
 

@@ -14,7 +14,7 @@ Open the device card. Check **Adopted · Online**, battery, charging and Wi-Fi. 
 
 ## 8.3 Understanding Device Diagnostics
 
-**Last contact** tells you when MAM heard from the Mini. **Last sync** tells you when state was synchronized. Check that both advance. Treat stale readings as historical, even if Wi-Fi says Connected.
+**Last contact** tells you when MAM heard from the Mini. **Last sync** tells you when state was synchronized. Before the first publication, check that **Last contact** advances. **Last sync** can remain **Not confirmed** until controls are configured and synchronized. Treat stale readings as historical, even if Wi-Fi says Connected.
 
 **Applied revision** is what the Mini reports. **Manager revision** is what MAM expects. Compare these two numbers within the same card. Two different Minis can have different revision numbers.
 

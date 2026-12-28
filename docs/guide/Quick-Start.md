@@ -6,14 +6,16 @@ Bring your first Home Assistant control to a Magic Box Mini. Start with one room
 > **Initial Boot** · [Manager v0.0.6](https://github.com/mraquino007/magic-automation-manager-ha-release/releases/tag/v0.0.6) supports unified publishing to [Mini build 803](https://magichomeautomation.github.io/). The Mini reports firmware 0.0.6-dev and uses a laboratory key for OTA updates. Use this pair only for the pilot.
 
 ## 1. Prerequisites
-Check that you can operate the lamp from Home Assistant (HA) and that it belongs to the right area. Have administrator access, a current HA backup, a configured Mini with power, a phone and private 2.4 GHz Wi-Fi.
+Use Home Assistant (HA) with administrator access and a current backup. Assign a working lamp or a [virtual test light](virtual-light.md) to a room. Connect the Mini to private 2.4 GHz Wi-Fi on the same IPv4 subnet as HA.
 
-## 2. Download and Install
-1. Download [MAM-0.0.6.zip](https://github.com/mraquino007/magic-automation-manager-ha-release/releases/download/v0.0.6/MAM-0.0.6.zip) and [SHA256SUMS](https://github.com/mraquino007/magic-automation-manager-ha-release/releases/download/v0.0.6/SHA256SUMS). Verify the checksum and extract the ZIP on your computer. For an upgrade or a HACS installation, follow the illustrated installation guide below.
-2. Open the HA folder containing `configuration.yaml`. Create `custom_components` there if needed. Copy the entire extracted `magic_automation_manager` folder into it. Check for `custom_components/magic_automation_manager/manifest.json`. If MAM already exists, stop and check compatibility.
-3. Check the HA configuration and restart Home Assistant. Under **Settings → Devices & services → Add integration**, search for **Magic Automation Manager**. Select it, then **Submit → Finish**. Open **Magic Home** in the sidebar and check **Areas**.
+**Starting with a bare board?** [Check the model and install the firmware](https://magichomeautomation.github.io/guide.html#board) using desktop Chrome and a USB data cable. Have your phone ready for Wi-Fi setup.
 
-[Illustrated installation](03-installation.md) · [Dashboard walkthrough](04-dashboard.md)
+## 2. Install the Manager
+1. As an administrator, open **Settings → Marketplace → Add from link**. Review the community warning and reopen **Add from link** if needed. Paste `https://github.com/mraquino007/magic-automation-manager-ha-release` and select **Add**.
+2. If prompted, connect GitHub using the temporary code at [github.com/login/device](https://github.com/login/device). Return to Marketplace and find **Magic Automation Manager**.
+3. Verify **mraquino007** and **v0.0.6**. Choose **Install**, confirm, then select **Submit → Finish**. Open **Magic Home → Areas** and check your rooms.
+
+[Marketplace walkthrough](03-installation.md) · [Manual ZIP installation](03-installation.md#32-manual-installation) · [Dashboard walkthrough](04-dashboard.md)
 
 ## 3. Connect
 Tap **Continuar** on the Mini. Scan its QR with your phone and join the temporary Wi-Fi, even without internet. Select the site's Wi-Fi in the portal and enter its password. If needed, open [the setup page](http://172.16.0.1/) while on the temporary network. Wait for **Aguardando adoção**.
@@ -29,6 +31,6 @@ Choose **Configure**, expand the room and select the lamp by entity ID. Review t
 ![Example selection with two controls](images/publish.png)
 
 ## 6. Use
-Tap once to wake. Swipe left or right for another published room. Press **KEY3** or tap the control name to cycle through controls. Check the room and lamp name, operate the lamp once and confirm the physical result. Restore its initial state.
+Tap once to wake. Swipe left or right for another published room. Press **KEY3** or tap the control name to cycle through controls. Check the room and lamp name, operate the lamp once and confirm the change in Home Assistant. Restore its initial state.
 
 [Learn the gestures](06-controls.md) · [Add automatic room selection](07-location.md)

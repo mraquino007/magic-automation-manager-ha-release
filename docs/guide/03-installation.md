@@ -1,12 +1,46 @@
 # 3. Installing Magic Automation Manager
 
-## 3.1 Downloading the Installation Package
+## 3.1 Install from Marketplace
 
-Back up Home Assistant before installing. Choose one installation method. If you already have a working Mini, keep its Home Assistant integration entry and its pairing.
+Start with an administrator account and a current backup under **Settings → System → Backups**. This walkthrough uses Home Assistant Core 2026.12.3 and Manager v0.0.6. For Home Assistant 2026.11 or later, use the built-in [Marketplace](https://www.home-assistant.io/integrations/marketplace/). If your installation has no Marketplace, use the [manual method](#32-manual-installation) instead. Choose one method.
 
-**HACS custom repository** · If HACS is already installed, open HACS → ⋮ → Custom repositories. Add `https://github.com/mraquino007/magic-automation-manager-ha-release` as **Integration**. Find **Magic Automation Manager**, select **Download** and verify v0.0.6. Restart Home Assistant and continue to [Chapter 4](04-dashboard.md). If this version is missing, stop and check the repository URL. This pilot has been tested with the manual ZIP. HACS installation still needs verification on a live system.
+### Add the repository
 
-**Manual installation** · Follow the steps below. For an existing manual install, back up the current integration folder outside `custom_components`, replace only that folder with the verified version, then check configuration and restart. Keep the existing integration entry. If the upgrade fails, restore your backup.
+1. Open **Settings → Marketplace** and choose **Add from link** in the upper-right corner.
+2. On first use, read the community software warning. Continue only if you trust the source and accept the risks. If the catalog reopens, choose **Add from link** again.
+3. Paste the following address into **GitHub link** and select **Add**.
+
+```text
+https://github.com/mraquino007/magic-automation-manager-ha-release
+```
+
+Use the repository address above, even if you downloaded a ZIP earlier. The installer website and individual release links will not work in this field.
+
+### Connect GitHub
+
+If GitHub is already connected, skip to the installation steps.
+
+1. Choose **Continue** when Home Assistant asks to connect GitHub. Keep this window open.
+2. Open [github.com/login/device](https://github.com/login/device) in another tab. Sign in to GitHub there and enter the temporary code displayed by Home Assistant.
+3. Check the application and permissions before authorizing. The Marketplace requests access to public information for custom repositories. Return to Home Assistant and wait for the dialog to close automatically. Keep the code private.
+
+### Install and set up
+
+1. In **Explore**, search for **Magic Automation Manager**. If prompted for the repository type, choose **Integration**.
+2. Confirm that **View source** points to [mraquino007/magic-automation-manager-ha-release](https://github.com/mraquino007/magic-automation-manager-ha-release). For Mini build 803, choose **v0.0.6**. Use **Install another version** if needed.
+3. Choose **Install**, review the publisher and version, then confirm **Install**.
+4. When **Set up Magic Automation Manager?** appears, select **Submit**, then **Finish**. If you closed the prompt, [add the integration manually](04-dashboard.md#41-adding-the-integration).
+5. Check that the integration page shows **0.0.6**. Open [Magic Home in the sidebar](04-dashboard.md#42-accessing-the-magic-home-dashboard). Select **Areas** and compare the room names with Home Assistant.
+
+**Checkpoint** — The tested installation opened setup immediately without a Core restart. An empty **Magic Boxes** list is normal until a Mini joins the network. If setup stalls, see [installation issues](09-troubleshooting.md#91-installation-issues).
+
+## 3.2 Manual installation
+
+Skip the rest of this chapter if you installed via Marketplace. The following steps apply to a manual ZIP installation only.
+
+### Download the package
+
+For an existing manual install, back up the current integration folder outside `custom_components`, replace only that folder with the verified version, then check configuration and restart. Keep the existing integration entry. If the upgrade fails, restore your backup.
 
 1. Create a backup under **Settings → System → Backups**. Keep a copy you can restore.
 2. Open the [v0.0.6 release](https://github.com/mraquino007/magic-automation-manager-ha-release/releases/tag/v0.0.6) for Mini build 803.
@@ -14,25 +48,25 @@ Back up Home Assistant before installing. Choose one installation method. If you
 
 On a Mac, open Terminal, type `shasum -a 256 ` followed by a space, drag the ZIP into the window and press Return. On Windows, open PowerShell, type `Get-FileHash ` followed by a space, drag the ZIP into the window and press Enter. Compare the full hash, ignoring letter case.
 
-## 3.2 Extracting the Installation Package
+### Extract the package
 
 On a Mac, double-click the ZIP in Finder. On Windows, right-click the ZIP, choose **Extract All**, then **Extract**. If your maintainer supplied an extracted directory, open it directly.
 
 Open the extracted folders until you find `custom_components`. Inside it, locate `magic_automation_manager`. Open that folder once to verify that it contains `manifest.json`, then go back one level.
 
-> **Leave this window open.** You will copy the entire **magic_automation_manager** folder in step 3.4. Extracting the ZIP on your computer alone leaves HA unchanged.
+> **Leave this window open.** You will copy the entire **magic_automation_manager** folder in the copy step below. Extracting the ZIP on your computer alone leaves HA unchanged.
 
 
 
-## 3.3 Accessing the Home Assistant Configuration Folder
+### Open the Home Assistant configuration folder
 
-Open a second file window. Your destination is the folder that contains `configuration.yaml`. Leave that file unchanged. If you already have access, skip to 3.4.
+Open a second file window. Your destination is the folder that contains `configuration.yaml`. Leave that file unchanged. If you already have access, go to the copy step below.
 1. On Home Assistant OS, go to **Settings → Apps → Install app**. Install **Samba share** if needed. In its **Configuration**, set separate share credentials, enable the **config** share and save. Under **Info**, choose **Start**.
 2. Find HA's local address under **Settings → System → Network**. Replace the example address below with yours. Omit browser ports and dashboard paths.
 3. On Mac, choose **Finder → Go → Connect to Server** and enter `smb://192.168.1.20/config`. On Windows, enter `\\192.168.1.20\config` in File Explorer's address bar. Sign in with the share credentials.
 4. Check for `configuration.yaml`. For HA Container, use the host folder mapped to `/config`. Ask the maintainer to identify it if necessary.
 
-## 3.4 Installing the Integration Files
+### Copy the integration folder
 
 In the HA window, find or create `custom_components` beside `configuration.yaml`. Open it. In the extracted window, copy **magic_automation_manager** and paste it into the open HA folder.
 
@@ -52,7 +86,7 @@ There must be exactly one **custom_components** level. Keep every other integrat
 
 
 
-## 3.5 Restarting Home Assistant
+### Restart Home Assistant
 1. Run **Check configuration** under **Developer tools → YAML** if available. Resolve configuration errors before proceeding.
 2. Open **Settings**. In the upper-right corner, open the three-dot menu and choose **Restart Home Assistant**.
 

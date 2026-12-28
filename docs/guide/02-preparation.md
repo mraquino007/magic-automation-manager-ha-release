@@ -2,7 +2,9 @@
 
 ## 2.1 Home Assistant Requirements
 
-Open Home Assistant and operate one device you intend to use. Check that the physical device responds. This guide uses a guest room lamp as the first example. A working cooling unit is another option.
+Open Home Assistant and operate one device you intend to use. Check that the physical device responds. If you have no lamp yet, [create a virtual test light](virtual-light.md) on a test installation.
+
+This guide uses a guest room lamp as the first example. A working cooling unit is another option.
 
 In HA, a room is an **area**. An **entity** is one controllable function, such as `light.bedside`. A single piece of equipment may expose several entities. Give each a descriptive name and assign it to the correct area.
 
@@ -12,7 +14,7 @@ The illustrated installation uses Home Assistant Core 2026.12.2 in English. Menu
 
 ## 2.2 Network Requirements
 
-Use a private network with 2.4 GHz WPA2 or WPA3 Personal Wi-Fi and automatic IP assignment (DHCP). Keep your phone, Mini and HA on the same local network during setup. A guest network that isolates devices can prevent discovery.
+Use a private network with 2.4 GHz WPA2 or WPA3 Personal Wi-Fi and automatic IP assignment (DHCP). After QR setup, the Mini must be on the same IPv4 subnet as an enabled Home Assistant network interface. A wired Home Assistant and a wireless Mini can share this subnet. For example, with a /24 prefix, 192.168.10.20 and 192.168.10.30 share a subnet. A phone temporarily joins the Mini’s setup network during onboarding. A guest network that isolates devices can prevent discovery.
 
 If a network administrator manages the site, ask them to allow local mDNS discovery for `_magicbox._tcp.local.` and connections from HA to the Mini on TCP 8080 for identification and 8443 for authenticated operations. Keep these ports private.
 

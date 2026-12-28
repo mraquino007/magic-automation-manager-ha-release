@@ -1,6 +1,9 @@
 # 4. Getting Started with Magic Automation Manager
 
 ## 4.1 Adding the Integration
+
+Already selected **Finish** in Marketplace? Go straight to [the dashboard](#42-accessing-the-magic-home-dashboard). Use the steps below after a ZIP installation or if you dismissed the setup prompt.
+
 1. Sign in as an administrator. Under **Settings**, open **Devices & services**.
 
 ![Find Devices and services](images/settings.png)
@@ -40,7 +43,7 @@ Find the hat with rabbit ears in the HA sidebar. Choose **Magic Home**. On narro
 
 Open **Areas** and expand the guest room. Compare the name with **Settings → Areas, labels & zones** in HA. Check the climate inventory if the room has an air conditioner.
 
-For lamps and switches, use **Magic Boxes → Configure** after adoption to check eligibility. The climate list in Areas only covers part of the available controls.
+Choose **View lighting by area** to check eligible lights and switches. If you see **No eligible lighting outputs**, check the entity’s area, availability and on/off capabilities in Home Assistant. After adoption, select the controls for this Mini under **Magic Boxes → Configure**.
 
 ## 4.5 Verifying the Installation
 
