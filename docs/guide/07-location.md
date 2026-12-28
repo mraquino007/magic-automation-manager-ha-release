@@ -22,6 +22,23 @@ Use **Copy with hyphens** or **Copy without hyphens** to match the beacon's setu
 
 In the manufacturer's app, connect to the first beacon. Choose iBeacon mode, paste the UUID and enter the room's Major and Minor. Save and enable broadcasting. Repeat for the second beacon with its own Minor.
 
+### BP104D example (version 5.5.2)
+
+For the [two-room tutorial](https://magichomeautomation.github.io/tutorial.html#beacons), use **Copy without hyphens** in MAM. Connect to one beacon at a time and label it with its room. Scroll to **Beacon Slot**. On both test units the first iBeacon slot was disabled. Find the intended active entry or choose **Add + → iBeacon**. Paste your own installation UUID, enter Major and Minor, switch **Enabled** on inside that entry and tap **Save**.
+
+| BP104D setting | Guest room | Study |
+| --- | --- | --- |
+| Active iBeacon slot | 3 | 4 |
+| UUID | Your MAM UUID | Same UUID |
+| Major | 1 | 1 |
+| Minor | 1 | 2 |
+| Enabled | On | On |
+| Interval | 200 ms | 200 ms |
+| TxPower | −10 | −19.5 |
+| RSSI at 1 m | −59 | −59 |
+
+The slot number indicates a position in the beacon app. Use Minor **1** and **2** in MAM even though the two active slots in the example are **3** and **4**. Leave unrelated slots alone. The power values in the table reflect one home. Keep the calibrated **RSSI at 1 m** setting and adjust **TxPower** one step at a time during the walk.
+
 > **Verify the broadcast.** Use the manufacturer's scanner to read what each beacon actually transmits. Saving a value in Magic Home cannot program a physical beacon.
 
 
@@ -30,7 +47,7 @@ In the manufacturer's app, connect to the first beacon. Choose iBeacon mode, pas
 1. Open **Magic Home → Areas** and expand **Guest room**.
 2. Choose **Add beacon** or **Replace**. Compare the UUID, enter Major **1** and Minor **1** for the example, then save.
 3. Repeat for **Study** with Minor **2**. Reopen both areas and compare the saved values with your notes.
-4. Under **Magic Boxes → Configure**, keep the desired controls selected. For a mapped room without controls, choose **Include room for beacon navigation**. Publish to each Mini that should follow the mapping.
+4. Under **Magic Boxes → Configure**, keep the desired controls selected. For a mapped room without controls, choose **Include room for beacon navigation**. Publish to each Mini that should follow the mapping. Even if the controls are unchanged, publish again after changing beacon assignments. Wait for the new Applied and Manager revisions to match before walking.
 
 ## 7.6 Positioning and Adjusting Signal Strength
 

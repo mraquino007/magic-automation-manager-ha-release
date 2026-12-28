@@ -36,6 +36,16 @@ For a blank compatible board, use the [Mini web installer](https://magichomeauto
 
 **Timed shutdown.** An existing link between the appliance and an HA timer can carry over. Ask the maintainer to check the timer and shutdown automation before you offer this feature. The selection screen cannot create either one.
 
+### Example with a Broadlink RM4 and SmartIR
+
+Already controlling the AC through a compatible climate integration? Keep it and skip to the room assignment below. The following example describes the infrared setup used in our two-room test.
+
+1. Add the RM4 to Home Assistant using the [Broadlink integration](https://www.home-assistant.io/integrations/broadlink/). Position it where its infrared signal reaches the intended indoor unit. Under **Settings → Devices & services → Entities**, find the RM4 remote, for example `remote.study_rm4`.
+2. Follow the [SmartIR climate instructions](https://github.com/smartHomeHub/SmartIR/blob/master/docs/CLIMATE.md) to install SmartIR and select a device code for your exact AC and controller. Set `controller_data` to the RM4 remote entity ID. The test home used a custom Celsius profile, `91800`. That profile is specific to those units and is not bundled with MAM.
+3. For two units, give each climate entry a unique ID and its own room's controller. If using YAML, put both entries in a single `climate:` list. Back up the configuration, check it before restarting and follow the integration's setup instructions.
+4. Assign the resulting climate entity, for example `climate.study`, to **Study** in Home Assistant. With cooling running, change the target one step and verify the correct physical unit responds. Restore the previous setting. An infrared command can update the displayed state even when the unit misses the signal.
+5. In **Magic Home → Areas**, confirm the AC appears in **Study**. After adoption, choose `climate.study` under **Magic Boxes → Configure → Study**, keep the other desired controls selected and publish. The Mini needs the climate entity only. The RM4 stays under Home Assistant's control.
+
 ## 2.5 Required Access and Permissions
 
 Use an HA administrator account for installation, adoption and publication. You also need access to the HA configuration folder and permission to restart HA. Arrange a time when automations can pause.
