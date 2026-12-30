@@ -10,11 +10,13 @@ from .configuration import digest, encode
 from .temperature import supports, supported_modes
 
 # Build identity (discovery version, signed build number, ELF digest) -> qualified profile.
-# The DEV 802 and 803 builds are dual-slot images only.
+# The DEV 802, 803, 1001 and 1002 builds are dual-slot images only.
 BUILDS = {
     # Factory USB build, eligible for profile publication only.
     ("0.0.6-dev", 801, "2e58a3c172ad5bec2dd568148d8d836bf922f99cd44c206bf66052d01e925800"): "mini-s3-v1",
     ("0.0.6-dev", 802, "199feeab4cec6fca1aeb23ca00becba890a87c771eb6a075fc501ed7751146e8"): "mini-s3-v1",
+    ("0.0.6-dev", 1002, "c15082127efe2965728ef018b8d1024003a03c3821bb7301800566303dacc05d"): "mini-s3-v1",
+    ("0.0.6-dev", 1001, "7cd26c3e048216c9b37e3690071aa11dd743f0e548b8a5ee27e8aa7ef8734dd1"): "mini-s3-v1",
     ("0.0.6-dev", 803, "ae7c3231919a7c780f50168245c77903e360b63de2634a45f912bf93db81b80d"): "mini-s3-v1",
     ("0.0.6-dev", 704, "7c2a58237a34d97db91326f93851734c5739fb48ad025a8b1a4b68ce6561845a"): "mini-s3-v1",
     ("0.0.6-dev", 704, "f5a34d12140806b456d73a465652dc8b342cfeda2ff6536b40cf46502f42ddb7"): "mini-s3-v1",
@@ -219,6 +221,16 @@ def compile_selection(product, record, view, private, selection, contexts, limit
     return mapping, bundle, len(raw)
 
 
+def saved_layout(mapping):
+    """Resolve an existing bundle only by its exact profile and reviewed bytes."""
+    raw = encode(mapping["profile"])
+    for legacy in (False, True):
+        layout = publication.package(mapping["display"], legacy=legacy)
+        if digest(raw + layout) == mapping["sha256"]:
+            return layout
+    raise ValueError("Unknown control bundle")
+
+
 def validate_mapping(product, record, mapping):
     """Fail closed on a wrong binding, damaged package or widened control identity."""
     profile = mapping["profile"]
@@ -229,10 +241,9 @@ def validate_mapping(product, record, mapping):
             and type(profile["revision"]) is int and 0 < profile["revision"] <= MAX_REV
             and len(profile["rooms"]) <= limits["rooms"] and mapping["display"] in ("standard", "lighting"))
     raw = encode(profile)
-    layout = publication.package(mapping["display"])
+    layout = saved_layout(mapping)
     require(len(raw) <= limits["profile"] and len(layout) <= limits["layout"]
-            and len(raw) + len(layout) <= limits["bundle"]
-            and digest(raw + layout) == mapping["sha256"])
+            and len(raw) + len(layout) <= limits["bundle"])
     keys = set()
     for room in profile["rooms"]:
         require(len(room["controls"]) <= limits["per_room"] and (room["controls"] or room["beacon"]))

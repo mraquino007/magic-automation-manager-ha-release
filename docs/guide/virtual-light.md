@@ -38,6 +38,6 @@ template:
 
 In **Magic Home → Areas → View lighting by area**, find **Test light**. [Connect and adopt the Mini](https://magichomeautomation.github.io/guide.html#connect), then publish **Test light** from its room. Leave the helper alone.
 
-With the light off, tap **Ligar** on the Mini. Check that Home Assistant shows **On** and the Mini offers **Desligar**. Tap it and confirm **Off** in History. This is the same off → on → off sequence recorded in our test.
+With the light off, tap **ON** (803 shows **Ligar**) on the Mini. Check that Home Assistant shows **On** and the Mini offers **OFF** (803 shows **Desligar**). Tap it and confirm **Off** in History. This is the same off → on → off sequence recorded in our test.
 
 To remove the example, deselect only this light, preserve the other selections and publish again. After synchronization, remove just the YAML entries you added, validate and restart when safe.

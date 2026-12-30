@@ -38,7 +38,8 @@ The tested Mini builds below all display **0.0.6-dev**. Ask the maintainer to ve
 - **704** — unified controls work. The old update receiver cannot service a unified profile. Arrange compatible USB service.
 - **801** — factory layout with USB updates only.
 - **802** — dual-slot receiver tested with a signed update to **803** through MAM.
-- **803** — verified working image after the recovery test. No later release is implied.
+- **803** — verified working image after the recovery test. Keep this installation if already configured.
+- **1002** — English interface. Manager v0.0.7 supports both generations. No OTA package is included.
 
 The unified editor has no general firmware upload button. Arrange service with the maintainer. Check the target Mini, signed package and recovery plan before administrator confirmation. Keep power and Wi-Fi stable through restart.
 
@@ -52,7 +53,7 @@ Open **Update history**. Match the device, time and result to the planned update
 
 Use **Remove** when the owner wants to retire or reassign a controller. Confirm the physical device before proceeding. To change just one control, edit the selection instead.
 1. Keep the intended Mini online. Expand its card and select **Remove**. Read and confirm the removal prompt.
-2. MAM revokes access and requests that the Mini erase its binding and Wi-Fi credentials. Wait for the welcome screen with **Continuar**.
+2. MAM revokes access and requests that the Mini erase its binding and Wi-Fi credentials. Wait for the welcome screen with **Continue** or **Continuar**.
 3. If the Mini was offline, local revocation cannot confirm physical erasure. Keep the device with you and follow 8.9.
 
 > **Protect the other controllers.** Deleting the entire HA integration removes Manager bindings, context and audit data. Release individual Minis before retiring the integration.
@@ -66,6 +67,6 @@ A reset erases the Mini's saved network and adoption credentials. Use it only wi
 ![Reset confirmation after the delay](images/reset-ready.png) ![Welcome screen after reset](images/welcome.png)
 
 
-3. Keep power connected. Verify **Continuar** on the device. Only then choose **Confirm reset** if MAM offers it. To reassign the Mini, start again at [Chapter 5](05-adoption.md).
+3. Keep power connected. Verify **Continue** or **Continuar** on the device. Only then choose **Confirm reset** if MAM offers it. To reassign the Mini, start again at [Chapter 5](05-adoption.md).
 
 [Previous](07-location.md) · [Contents](README.md) · [Next](09-troubleshooting.md)

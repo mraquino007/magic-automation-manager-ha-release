@@ -5,7 +5,7 @@ import re
 from . import adoption_wire as wire, firmware, publication
 from .adoption import _selected, ambiguous
 from .configuration import digest, encode
-from .control_profile import BUILDS, PROFILES, MAX_REV, compile_selection, editor, require
+from .control_profile import BUILDS, PROFILES, MAX_REV, compile_selection, editor, require, saved_layout
 
 
 def limits_for(status, hardware):
@@ -38,10 +38,14 @@ def outcome(status, sig, old):
     return "blocked"
 
 
-def inputs(hass, product, record):
+def inputs(hass, product, record, english):
     from .live_climate import policy_path, read_timer_files, read_v4_files
 
-    packages = {name:publication.package(name) for name in ("lighting", "standard")}
+    packages = {name:publication.package(name, legacy=not english) for name in ("lighting", "standard")}
+    # A pending transfer must be confirmed against its original layout.
+    if record.get("transfer"):
+        mapping = record["transfer"]["mapping"]
+        packages[mapping["display"]] = saved_layout(mapping)
     if record.get("unified") or not record.get("layout"):
         return packages, ({}, [], {})
     path = policy_path(hass.config.path(".mam-climate-dev"), product)
@@ -105,13 +109,14 @@ async def operate(hass, state, secret, msg, authorized, inventory, audit):
                 hardware = BUILDS.get((item.firmware, info["build"], info["elf"]))
             except (ValueError, OSError, KeyError, TypeError):
                 await guard()
+        english = bool(hardware and info["build"] in (1001, 1002))
         status = await call("pub-status", {}) if hardware else None
         limits = limits_for(status, hardware) if status else None
         if limits:
             require(status["phase"] in ("empty","legacy","active","rolled_back") or pending)
             if not pending:
                 require(matches(status, previous) and status["epoch"] < MAX_REV)
-        packages, files = await hass.async_add_executor_job(inputs, hass, product, record)
+        packages, files = await hass.async_add_executor_job(inputs, hass, product, record, english)
         await guard()
 
         def review():
@@ -158,7 +163,7 @@ async def operate(hass, state, secret, msg, authorized, inventory, audit):
                 current = await call("pub-status", {})
                 require(limits_for(current, hardware) == limits and current["phase"] == "receiving"
                         and current["base"] == status["base"] and matches(current, previous))
-                packages, files = await hass.async_add_executor_job(inputs, hass, product, record)
+                packages, files = await hass.async_add_executor_job(inputs, hass, product, record, english)
                 require(review()[0]["stamp"] == view["stamp"])
                 committing = True
                 require((await call("pub-commit", sig, reviewed)).get("ready") is True)

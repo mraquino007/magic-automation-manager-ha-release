@@ -5,14 +5,23 @@ from pathlib import Path
 import re
 
 PACKAGES = {
+    "lighting": "aee6339902fa6b2e2ca4fbf68720539656cec781c328acbbdbe98400e12a2d40",
+    "standard": "f60a8bae399a3c871df86259f1ffd6388353ea75a909ecc5b577bf5ea0c8285d",
+    "amber": "fb1241a3ff87de6a84a0dfac8ce4da638728bf4b895f014073ad295d8570d205",
+}
+
+# Read-only compatibility for previously published displays.
+LEGACY_PACKAGES = {
     "lighting": "46408088bfa77b234df1d838f46a8fdf760341c225b3f1a8c712171e167e25c8",
     "standard": "d04a0ff55ee8812c6d37c7c1ad41946c9d2dd267cddc12aafa465fe745bf24a2",
     "amber": "bef7bd5ccdaad129977c8e74046698a36468b3e9a621d09ef0f059117765c30e",
 }
 
 
-def package(name):
-    expected = PACKAGES[name]
+def package(name, *, legacy=False):
+    expected = (LEGACY_PACKAGES if legacy else PACKAGES)[name]
+    if legacy:
+        name = "legacy_" + name
     with Path(__file__).with_name("layouts").joinpath(name + ".c04").open("rb") as f:
         data = f.read(4129)
     if (not 32 < len(data) <= 4128 or data[:32].hex() != expected
@@ -35,7 +44,7 @@ async def publish(hass, call, msg, stamp, unchanged, audit=None, *, target=None)
             or not 0 <= active <= epoch <= 2147483647 or not re.fullmatch("[0-9a-f]{64}", digest)
             or not unchanged()):
         raise ValueError("Invalid display status")
-    current = next((k for k, v in PACKAGES.items() if v == digest), "unknown")
+    current = next((k for k, v in (*PACKAGES.items(), *LEGACY_PACKAGES.items()) if v == digest), "unknown")
     lamp = target() if type(info.get("session")) is int and info["session"] == 4 and target else None
     review = sha256(repr((stamp, epoch, active, digest, PACKAGES, lamp)).encode()).hexdigest()
     status = dict(display=current, revision=active, epoch=epoch, stamp=review,
@@ -50,7 +59,7 @@ async def publish(hass, call, msg, stamp, unchanged, audit=None, *, target=None)
     if (msg.get("stamp") != review or name not in PACKAGES
             or (name == "lighting" and not lamp)):
         raise ValueError("Review changes first")
-    if current == name:
+    if digest == PACKAGES[name]:
         if audit:
             await audit.record("unchanged", observed=active, component=current)
         return {**status, "unchanged": True}

@@ -53,7 +53,7 @@ def profile_stamp(product, record, manifest, candidate, image_elf):
     mapping = record["unified"]
     validate_mapping(product, record, mapping)
     layout = record["layout"]
-    if (candidate != 803 or BUILDS.get(("0.0.6-dev", candidate, image_elf)) != mapping["hardware"]
+    if (candidate not in (803, 1001, 1002) or BUILDS.get(("0.0.6-dev", candidate, image_elf)) != mapping["hardware"]
             or layout["phase"] != "applied" or layout["revision"] != mapping["profile"]["revision"]
             or layout["sha256"] != mapping["sha256"]):
         raise ValueError("Incompatible image or profile")
@@ -65,7 +65,7 @@ def check_profile(record, version, status, publication):
     from .control_delivery import limits_for, matches
 
     hardware = record["unified"]["hardware"]
-    if (status["build"] not in (802, 803)
+    if (status["build"] not in (802, 803, 1001, 1002)
             or BUILDS.get((version, status["build"], status["elf"])) != hardware
             or limits_for(publication, hardware) != PROFILES[hardware]
             or publication["phase"] != "active" or publication["epoch"] != publication["active"]

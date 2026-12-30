@@ -1,8 +1,10 @@
 # 5. Setting Up Your First Magic Box
 
+Build 1002 uses English. Earlier screenshots show 803. Follow the labels for your installed build and skip Wi-Fi setup if you already see **Awaiting adoption**.
+
 ## 5.1 Powering On Your Magic Box
 
-Connect the Mini to USB power. Look for the welcome screen. If the screen is dark, tap once to wake it. The first touch only wakes the display. Tap **Continuar** (Continue) to begin.
+Connect the Mini to USB power. Look for the welcome screen. If the screen is dark, tap once to wake it. The first touch only wakes the display. Tap **Continue** or **Continuar** to begin.
 
 ![Welcome screen](images/welcome.png) ![Waiting for adoption after joining Wi-Fi](images/connected.png)
 
@@ -17,7 +19,7 @@ The QR contains temporary network credentials. Keep it private. The setup sessio
 ## 5.3 Connecting to Wi-Fi
 1. The setup page should open on your phone. If it does not, stay connected to the Mini's temporary network and open [the local setup page](http://172.16.0.1/) in a browser.
 2. Pick your site's 2.4 GHz Wi-Fi network. Enter its password on the phone and submit it. If rejected, select the network again and carefully re-enter the password.
-3. Wait for **Wi-Fi conectado** (Wi-Fi connected) and **Aguardando adoção** (Waiting for adoption). The temporary network closes. Reconnect your phone to your usual Wi-Fi.
+3. Wait for **Wi-Fi conectado** (Wi-Fi connected) and **Awaiting adoption** or **Aguardando adoção**. The temporary network closes. Reconnect your phone to your usual Wi-Fi.
 
 
 
@@ -29,7 +31,7 @@ Open **Magic Home → Magic Boxes → Discovered Magic Boxes**. If the list stay
 
 ## 5.5 Adopting a Magic Box
 
-Choose **Adopt** on the matching **Available** row once. Adoption establishes the link that allows this Manager to communicate with this Mini. Wait for **Adopted · Online** in the dashboard and **Adotada** on the Mini.
+Choose **Adopt** on the matching **Available** row once. Adoption establishes the link that allows this Manager to communicate with this Mini. Wait for **Adopted · Online** in the dashboard and **Adopted** or **Adotada** on the Mini.
 
 If the row says **Found**, **Conflict** or **Reported as managed elsewhere**, stop and check the identity and compatibility in [Chapter 9](09-troubleshooting.md#93-discovery-and-adoption-issues).
 

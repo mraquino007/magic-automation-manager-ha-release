@@ -29,7 +29,7 @@ This sends controls to one Mini. Its firmware stays in place. If you see only **
 
 ## 6.5 Understanding the Magic Box Interface
 
-Read the room name at the top before using a control. The line below it identifies the control or its state. The center shows the main value and the large button gives the next action. **Ligar** means turn on. **Desligar** means turn off.
+Read the room name at the top before using a control. The line below it identifies the control or its state. The center shows the main value and the large button gives the next action. Build 1002 uses **ON** and **OFF**. On 803, **Ligar** means turn on. **Desligar** means turn off.
 
 ![Manual room selection](images/manual.png) ![Automatic room selection](images/automatic.png)
 

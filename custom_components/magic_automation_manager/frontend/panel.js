@@ -731,6 +731,58 @@ class MagicHome extends HTMLElement {
     }
   }
 
+  _firmwareActions(row, {current, session, actions, status, list, refresh, cancel, button, request}) {
+      if (row.firmware === "0.0.6-dev") actions.append(button("Firmware", async () => {
+        if (!current() || session.boxBusy) return;
+        list.hidden = true;
+        session.boxBusy = true;
+        status.textContent = "Checking firmware and signed package…";
+        try {
+          const info = await request({firmware: "status"});
+          if (!current()) return;
+          actions.replaceChildren(refresh, cancel);
+          const details = "Build " + info.active + " · Battery " + info.battery + "%";
+          if (info.phase !== "available") {
+            status.textContent = details + (info.phase === "current" ? " · Up to date" :
+              info.battery < 10 ? " · Charge to at least 10%." : " · No compatible update.");
+            return;
+          }
+          status.textContent = details + " · Signed update " + info.candidate + " available";
+          const install = button("Confirm update", async () => {
+            if (!current() || session.boxBusy || install.disabled) return;
+            install.disabled = true;
+            session.boxBusy = true;
+            status.textContent = "Updating firmware and checking the restart…";
+            actions.replaceChildren();
+            try {
+              const result = await request({firmware: "install", stamp: info.stamp});
+              if (current()) status.textContent = result.phase === "applied" ?
+                "Build " + result.active + " confirmed after restart." :
+                "Update unconfirmed. Check firmware before retrying.";
+            } catch (error) {
+              if (denied(error)) this._deny(transactionId());
+              else if (current()) status.textContent = "Update unconfirmed. Refresh and check firmware.";
+            } finally {
+              session.boxBusy = false;
+              if (current()) actions.replaceChildren(refresh, cancel);
+            }
+          });
+          actions.prepend(button("Update firmware", () => {
+            if (!current() || session.boxBusy) return;
+            status.textContent = row.display_name + " · Update build " + info.active +
+              " to " + info.candidate + "? Keep the Mini powered through restart. " +
+              "Unsaved edits will not be applied.";
+            actions.replaceChildren(cancel, install);
+            cancel.focus();
+          }));
+        } catch (error) {
+          if (denied(error)) this._deny(transactionId());
+          else if (current()) status.textContent = "Firmware update unavailable. Check device support and package.";
+          if (current()) actions.replaceChildren(refresh, cancel);
+        } finally { session.boxBusy = false; }
+      }));
+  }
+
   async _controls(row) {
     const session = this._session;
     const visit = this._visit;
@@ -945,6 +997,18 @@ class MagicHome extends HTMLElement {
       };
       render();
       actions.replaceChildren(publish, refresh, close);
+      if (ready) {
+        const firmwareRequest = async fields => {
+          const id = transactionId();
+          const result = await session.connection.sendMessagePromise({
+            type: DOMAIN + "/configuration", transaction_id: id, target: row.id, ...fields
+          });
+          if (result?.transaction_id !== id) throw new Error("Unconfirmed response");
+          return result;
+        };
+        this._firmwareActions(row, {current, session, actions, status, list, refresh,
+          cancel: close, button, request: firmwareRequest});
+      }
       if (!ready && view.legacy) {
         actions.append(button("Legacy configuration", () => this._configure(row)),
           button("Legacy lighting access", () => this._lightingAccess(row)));
@@ -1385,53 +1449,7 @@ class MagicHome extends HTMLElement {
         } finally { session.boxBusy = false; }
       });
       actions.replaceChildren(apply, cancel);
-      if (row.firmware === "0.0.6-dev") actions.append(button("Firmware", async () => {
-        if (!current() || session.boxBusy) return;
-        session.boxBusy = true;
-        status.textContent = "Checking firmware and signed package…";
-        try {
-          const info = await request({firmware: "status"});
-          if (!current()) return;
-          actions.replaceChildren(refresh, cancel);
-          const details = "Build " + info.active + " · Battery " + info.battery + "%";
-          if (info.phase !== "available") {
-            status.textContent = details + (info.phase === "current" ? " · Up to date" :
-              info.battery < 10 ? " · Charge to at least 10%." : " · No compatible update.");
-            return;
-          }
-          status.textContent = details + " · Signed update " + info.candidate + " available";
-          const install = button("Confirm update", async () => {
-            if (!current() || session.boxBusy || install.disabled) return;
-            install.disabled = true;
-            session.boxBusy = true;
-            status.textContent = "Updating firmware and checking the restart…";
-            actions.replaceChildren();
-            try {
-              const result = await request({firmware: "install", stamp: info.stamp});
-              if (current()) status.textContent = result.phase === "applied" ?
-                "Build " + result.active + " confirmed after restart." :
-                "Update unconfirmed. Check firmware before retrying.";
-            } catch (error) {
-              if (denied(error)) this._deny(transactionId());
-              else if (current()) status.textContent = "Update unconfirmed. Refresh and check firmware.";
-            } finally {
-              session.boxBusy = false;
-              if (current()) actions.replaceChildren(refresh, cancel);
-            }
-          });
-          actions.prepend(button("Update firmware", () => {
-            if (!current() || session.boxBusy) return;
-            status.textContent = row.display_name + " · Update build " + info.active +
-              " to " + info.candidate + "? Keep the Mini powered through restart. " +
-              "Unsaved edits will not be applied.";
-            actions.replaceChildren(cancel, install);
-            cancel.focus();
-          }));
-        } catch (error) {
-          if (denied(error)) this._deny(transactionId());
-          else if (current()) status.textContent = "Firmware update unavailable. Check device support and package.";
-        } finally { session.boxBusy = false; }
-      }));
+      this._firmwareActions(row, {current, session, actions, status, list, refresh, cancel, button, request});
       if (data.phase === "applied" && data.keys.some(k => !rows.get(k)?.context_only)) actions.append(display);
 
     } catch (error) { failed(error); }
