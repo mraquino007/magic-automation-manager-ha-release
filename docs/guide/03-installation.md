@@ -2,7 +2,7 @@
 
 ## 3.1 Install from Marketplace
 
-Start with an administrator account and a current backup under **Settings → System → Backups**. Use Home Assistant 2026.11 or later and Manager v1.0.0-rc.3. Some screenshots show earlier versions. Verify v1.0.0-rc.3 before installation. For Home Assistant 2026.11 or later, use the built-in [Marketplace](https://www.home-assistant.io/integrations/marketplace/). If your installation has no Marketplace, use the [manual method](#32-manual-installation) instead. Choose one method.
+Start with an administrator account and a current backup under **Settings → System → Backups**. Use Home Assistant 2026.11 or later and Manager v1.0.0-rc.4. Some screenshots show earlier versions. Verify v1.0.0-rc.4 before installation. For Home Assistant 2026.11 or later, use the built-in [Marketplace](https://www.home-assistant.io/integrations/marketplace/). If your installation has no Marketplace, use the [manual method](#32-manual-installation) instead. Choose one method.
 
 ![Marketplace in Home Assistant Settings](images/qa-settings.jpg)
 
@@ -32,13 +32,13 @@ If GitHub is already connected, skip to the installation steps.
 
 ### Install and set up
 
-Open **Settings → Devices & services → Marketplace** and select the repository device. Enable its **Pre-release** entity, then turn the switch on. Return to Marketplace and select **v1.0.0-rc.3**. If it is unavailable, use the manual ZIP method below. Do not install v0.0.7 for build 1501. See the [Marketplace documentation](https://www.home-assistant.io/integrations/marketplace/).
+Open **Settings → Devices & services → Marketplace** and select the repository device. Enable its **Pre-release** entity, then turn the switch on. Return to Marketplace and select **v1.0.0-rc.4**. If it is unavailable, use the manual ZIP method below. Do not install v0.0.7 for build 1501. See the [Marketplace documentation](https://www.home-assistant.io/integrations/marketplace/).
 
 1. In **Explore**, search for **Magic Automation Manager**. If prompted for the repository type, choose **Integration**.
-2. Confirm that **View source** points to [mraquino007/magic-automation-manager-ha-release](https://github.com/mraquino007/magic-automation-manager-ha-release). For Mini build 1501, choose **v1.0.0-rc.3**. Use **Install another version** if needed.
+2. Confirm that **View source** points to [mraquino007/magic-automation-manager-ha-release](https://github.com/mraquino007/magic-automation-manager-ha-release). For Mini build 1501, choose **v1.0.0-rc.4**. Use **Install another version** if needed.
 3. Choose **Install**, review the publisher and version, then confirm **Install**.
 4. When **Set up Magic Automation Manager?** appears, select **Submit**, then **Finish**. If you closed the prompt, [add the integration manually](04-dashboard.md#41-adding-the-integration).
-5. Check that the integration page shows **1.0.0-rc.3**. Open [Magic Home in the sidebar](04-dashboard.md#42-accessing-the-magic-home-dashboard). Select **Areas** and compare the room names with Home Assistant.
+5. Check that the integration page shows **1.0.0-rc.4**. Open [Magic Home in the sidebar](04-dashboard.md#42-accessing-the-magic-home-dashboard). Select **Areas** and compare the room names with Home Assistant.
 
 **Checkpoint** — The tested installation opened setup immediately without a Core restart. An empty **Magic Boxes** list is normal until a Mini joins the network. If setup stalls, see [installation issues](09-troubleshooting.md#91-installation-issues).
 
@@ -51,8 +51,8 @@ Skip the rest of this chapter if you installed via Marketplace. The following st
 For an existing manual install, back up the current integration folder outside `custom_components`, replace only that folder with the verified version, then check configuration and restart. Keep the existing integration entry. If the upgrade fails, restore your backup.
 
 1. Create a backup under **Settings → System → Backups**. Keep a copy you can restore.
-2. Open the [v1.0.0-rc.3 release](https://github.com/mraquino007/magic-automation-manager-ha-release/releases/tag/v1.0.0-rc.3) for Mini build 1501.
-3. Download [MAM-1.0.0-rc.3.zip](https://github.com/mraquino007/magic-automation-manager-ha-release/releases/download/v1.0.0-rc.3/MAM-1.0.0-rc.3.zip) and [SHA256SUMS](https://github.com/mraquino007/magic-automation-manager-ha-release/releases/download/v1.0.0-rc.3/SHA256SUMS). Skip the automatic source archives. Check the ZIP against the supplied SHA-256 before extracting it. Stop if the hashes differ.
+2. Open the [v1.0.0-rc.4 release](https://github.com/mraquino007/magic-automation-manager-ha-release/releases/tag/v1.0.0-rc.4) for Mini build 1501.
+3. Download [MAM-1.0.0-rc.4.zip](https://github.com/mraquino007/magic-automation-manager-ha-release/releases/download/v1.0.0-rc.4/MAM-1.0.0-rc.4.zip) and [SHA256SUMS](https://github.com/mraquino007/magic-automation-manager-ha-release/releases/download/v1.0.0-rc.4/SHA256SUMS). Skip the automatic source archives. Check the ZIP against the supplied SHA-256 before extracting it. Stop if the hashes differ.
 
 On a Mac, open Terminal, type `shasum -a 256 ` followed by a space, drag the ZIP into the window and press Return. On Windows, open PowerShell, type `Get-FileHash ` followed by a space, drag the ZIP into the window and press Enter. Compare the full hash, ignoring letter case.
 

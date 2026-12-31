@@ -1,8 +1,10 @@
 # Magic Home · Integrator Guide
 
-> **Public release candidate · RC3** — For testing with Mini build 1501. Firmware OTA is unavailable. Back up Home Assistant before installation.
+[Help & Support](https://github.com/mraquino007/magic-automation-manager-ha-release/issues/new/choose) · Report a bug, ask a question or request a feature on GitHub.
 
-**Manager v1.0.0-rc.3 and Mini 1.0.0 (build 1501)** — Start with a working Home Assistant installation and follow Chapters 1–6 to operate your first device. Add beacons later if useful.
+> **Public release candidate · RC4** — For testing with Mini build 1501. Firmware OTA is unavailable. Back up Home Assistant before installation.
+
+**Manager v1.0.0-rc.4 and Mini 1.0.0 (build 1501)** — Start with a working Home Assistant installation and follow Chapters 1–6 to operate your first device. Add beacons later if useful.
 
 - [1. What is Magic Home?](01-intro.md)
 - [2. Before You Begin](02-preparation.md)

@@ -1,11 +1,14 @@
 # Magic Home · Quick Start
+
+[Help & Support](https://github.com/mraquino007/magic-automation-manager-ha-release/issues/new/choose) · Report a bug, ask a question or request a feature on GitHub.
+
 [Full documentation](README.md) · [Troubleshooting and recovery in Chapter 9](09-troubleshooting.md)
 
-> **Public release candidate · RC3** — For testing with Mini build 1501. Firmware OTA is unavailable. Back up Home Assistant before installation.
+> **Public release candidate · RC4** — For testing with Mini build 1501. Firmware OTA is unavailable. Back up Home Assistant before installation.
 
 Bring your first Home Assistant control to a Magic Box Mini. Start with one room and one lamp. Beacons are optional.
 
-> **[Manager v1.0.0-rc.3](https://github.com/mraquino007/magic-automation-manager-ha-release/releases/tag/v1.0.0-rc.3) and Mini 1.0.0 (build 1501)** · [USB installer for a new board](https://magichomeautomation.github.io/). Already see **Continue** or **Awaiting adoption**? Skip USB. Keep configured Minis paired. Installing the Manager does not update the firmware.
+> **[Manager v1.0.0-rc.4](https://github.com/mraquino007/magic-automation-manager-ha-release/releases/tag/v1.0.0-rc.4) and Mini 1.0.0 (build 1501)** · [USB installer for a new board](https://magichomeautomation.github.io/). Already see **Continue** or **Awaiting adoption**? Skip USB. Keep configured Minis paired. Installing the Manager does not update the firmware.
 
 ## 1. Prerequisites
 Use Home Assistant (HA) 2026.11 or later with administrator access and a current backup. Assign a working lamp or a [virtual test light](virtual-light.md) to a room. Connect the Mini to private 2.4 GHz Wi-Fi on the same IPv4 subnet as HA.
@@ -15,8 +18,8 @@ Use Home Assistant (HA) 2026.11 or later with administrator access and a current
 ## 2. Install the Manager
 1. As an administrator, open **Settings → Marketplace → Add from link**. Review the community warning and reopen **Add from link** if needed. Paste `https://github.com/mraquino007/magic-automation-manager-ha-release` and select **Add**.
 2. If prompted, connect GitHub using the temporary code at [github.com/login/device](https://github.com/login/device). Return to Marketplace and find **Magic Automation Manager**.
-3. Open **Settings → Devices & services → Marketplace** and select the repository device. Enable its **Pre-release** entity, then turn the switch on. Return to Marketplace and select **v1.0.0-rc.3**. If it is unavailable, use the manual ZIP method below. Do not install v0.0.7 for build 1501.
-4. Verify **mraquino007** and **v1.0.0-rc.3**. Choose **Install**, confirm, then select **Submit → Finish**. Open **Magic Home → Areas** and check your rooms.
+3. Open **Settings → Devices & services → Marketplace** and select the repository device. Enable its **Pre-release** entity, then turn the switch on. Return to Marketplace and select **v1.0.0-rc.4**. If it is unavailable, use the manual ZIP method below. Do not install v0.0.7 for build 1501.
+4. Verify **mraquino007** and **v1.0.0-rc.4**. Choose **Install**, confirm, then select **Submit → Finish**. Open **Magic Home → Areas** and check your rooms.
 
 [Marketplace walkthrough](03-installation.md) · [Manual ZIP installation](03-installation.md#32-manual-installation) · [Dashboard walkthrough](04-dashboard.md)
 

@@ -28,7 +28,7 @@
 
 ## 9.3 Discovery and Adoption Issues
 
-**The Mini is waiting for adoption but the list is empty.** Manager v1.0.0-rc.3 checks the advertised IPv4 address against the enabled Home Assistant interfaces. Forwarding mDNS between VLANs and allowing HTTP alone will not make a Mini on a different subnet eligible.
+**The Mini is waiting for adoption but the list is empty.** Manager v1.0.0-rc.4 checks the advertised IPv4 address against the enabled Home Assistant interfaces. Forwarding mDNS between VLANs and allowing HTTP alone will not make a Mini on a different subnet eligible.
 
 1. Compare the Mini’s DHCP lease with **Settings → System → Network** in Home Assistant. Use the subnet prefix when comparing addresses.
 2. If the Mini joined the wrong network, wake it. Hold **Awaiting adoption** (**Aguardando adoção** on 803) for three seconds, then release. Scan the new QR code and choose a 2.4 GHz network on the Home Assistant subnet. Leave the reset control alone.
@@ -142,7 +142,7 @@
 
 **Possible causes** — A site, hardware or software issue that requires access to the installation.
 
-**Resolution** — Contact the installer or maintainer who supplied the package. Share only the relevant notes and cropped screenshots through the agreed support channel. Remove passwords, QR codes, tokens, network identifiers and personal room names. Keep backups and raw configuration files private.
+**Resolution** — Open [Help & Support](https://github.com/mraquino007/magic-automation-manager-ha-release/issues/new/choose) and choose **Report a Bug**, **Ask a Question** or **Request a Feature**. GitHub issues are public. Remove passwords, tokens, QR codes, addresses, device identifiers and personal details. Do not attach raw logs or backups.
 
 **Expected result** — The maintainer has a reproducible report and can propose a targeted recovery step before anyone erases data or changes firmware.
 

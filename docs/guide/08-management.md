@@ -41,7 +41,7 @@ The following older builds display **0.0.6-dev**. Ask the maintainer to verify t
 - **801** — factory layout with USB updates only.
 - **802** — dual-slot receiver tested with a signed update to **803** through MAM.
 - **803** — verified working image after the recovery test. Keep this installation if already configured.
-- **1002** — English pilot interface. Manager v1.0.0-rc.3 retains support for 803 and 1002. No OTA package is included.
+- **1002** — English pilot interface. Manager v1.0.0-rc.4 retains support for 803 and 1002. No OTA package is included.
 
 The unified editor has no general firmware upload button. Arrange service with the maintainer. Check the target Mini, signed package and recovery plan before administrator confirmation. Keep power and Wi-Fi stable through restart.
 

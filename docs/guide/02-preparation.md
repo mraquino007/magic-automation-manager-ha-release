@@ -10,7 +10,7 @@ In HA, a room is an **area**. An **entity** is one controllable function, such a
 
 The illustrated installation uses Home Assistant Core 2026.12.2 in English. Menu labels may vary. Use one running HA instance and one MAM entry for this setup.
 
-> **Check the package before you begin.** Use Manager v1.0.0-rc.3 with Mini build 1501. The older v0.0.5 release lacks unified control publishing.
+> **Check the package before you begin.** Use Manager v1.0.0-rc.4 with Mini build 1501. The older v0.0.5 release lacks unified control publishing.
 
 ## 2.2 Network Requirements
 
@@ -55,7 +55,7 @@ Ask the owner which outputs each Mini may operate. Selecting a switch grants acc
 ## 2.6 Pre-installation Checklist
 - [ ] HA opens and the target device responds to HA.
 - [ ] The area, entity ID and actual output match.
-- [ ] You have confirmed Manager v1.0.0-rc.3 and Mini build 1501.
+- [ ] You have confirmed Manager v1.0.0-rc.4 and Mini build 1501.
 - [ ] You have administrator access, a current restorable backup and a restart window.
 - [ ] The Mini has power. Your phone can join the site's 2.4 GHz network.
 - [ ] You know which control to test and how to restore its initial state.

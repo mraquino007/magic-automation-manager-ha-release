@@ -487,6 +487,7 @@ template.innerHTML = `
     h2 { font-size: 1.12rem; line-height: 1.35; font-weight: 600; }
     h3 { font-size: 1.06rem; line-height: 1.4; font-weight: 600; }
     .brand, .heading, .totals, .notice { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+    .brand a { color: var(--primary-text-color, inherit); padding: .4rem 0; margin-inline-start: auto; }
     .brand { margin-top: .4rem; color: var(--muted); font-size: .875rem; }
     .version, .count, .domain {
       display: inline-block;
@@ -657,7 +658,7 @@ template.innerHTML = `
   <div class="page">
     <header>
       <h1>Magic Home</h1>
-      <div class="brand"><span id="product">Magic Automation Manager</span><span class="version" hidden></span></div>
+      <div class="brand"><span id="product">Magic Automation Manager</span><span class="version" hidden></span><a href="https://github.com/mraquino007/magic-automation-manager-ha-release/issues/new/choose" target="_blank" rel="noopener noreferrer">Help &amp; Support</a></div>
     </header>
     <nav aria-label="Magic Home sections">
       <button type="button" id="boxes-tab" aria-pressed="true" aria-controls="boxes">Magic Boxes</button>
