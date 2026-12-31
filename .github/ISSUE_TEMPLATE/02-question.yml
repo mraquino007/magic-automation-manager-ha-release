@@ -1,0 +1,44 @@
+name: Ask a Question
+description: Get help setting up or using Magic Home.
+labels:
+- question
+body:
+- type: markdown
+  attributes:
+    value: '**Before submitting** — GitHub issues are public. Remove passwords, tokens, QR codes, addresses, device
+      identifiers and personal details. Do not attach raw logs or backups.'
+- type: dropdown
+  id: area
+  attributes:
+    label: Where do you need help?
+    options:
+    - Getting started
+    - USB installer
+    - Manager in Home Assistant
+    - Magic Box Mini
+    - Room detection and beacons
+    - Documentation
+    - Other or unsure
+  validations:
+    required: true
+- type: textarea
+  id: question
+  attributes:
+    label: Your question
+    description: What are you trying to do and where did you get stuck?
+  validations:
+    required: true
+- type: textarea
+  id: tried
+  attributes:
+    label: What have you tried?
+    description: Mention the guide chapter or last successful step.
+  validations:
+    required: false
+- type: input
+  id: versions
+  attributes:
+    label: Versions, if known
+    description: Include Home Assistant, Manager and Mini firmware versions when relevant.
+  validations:
+    required: false

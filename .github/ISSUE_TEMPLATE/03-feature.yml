@@ -1,0 +1,44 @@
+name: Request a Feature
+description: Propose an improvement to Magic Home.
+labels:
+- enhancement
+body:
+- type: markdown
+  attributes:
+    value: '**Before submitting** — GitHub issues are public. Remove passwords, tokens, QR codes, addresses, device
+      identifiers and personal details. Do not attach raw logs or backups.'
+- type: dropdown
+  id: area
+  attributes:
+    label: Where do you need help?
+    options:
+    - Getting started
+    - USB installer
+    - Manager in Home Assistant
+    - Magic Box Mini
+    - Room detection and beacons
+    - Documentation
+    - Other or unsure
+  validations:
+    required: true
+- type: textarea
+  id: need
+  attributes:
+    label: Use case
+    description: What would you like to accomplish?
+  validations:
+    required: true
+- type: textarea
+  id: idea
+  attributes:
+    label: Proposed behavior
+    description: How should Magic Home help?
+  validations:
+    required: true
+- type: textarea
+  id: workaround
+  attributes:
+    label: Current workaround
+    description: How do you handle this today?
+  validations:
+    required: false

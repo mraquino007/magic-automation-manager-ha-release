@@ -1,0 +1,51 @@
+name: Report a Bug
+description: Tell us what went wrong and how to reproduce it.
+labels:
+- bug
+body:
+- type: markdown
+  attributes:
+    value: '**Before submitting** — GitHub issues are public. Remove passwords, tokens, QR codes, addresses, device
+      identifiers and personal details. Do not attach raw logs or backups.'
+- type: dropdown
+  id: area
+  attributes:
+    label: Where do you need help?
+    options:
+    - Getting started
+    - USB installer
+    - Manager in Home Assistant
+    - Magic Box Mini
+    - Room detection and beacons
+    - Documentation
+    - Other or unsure
+  validations:
+    required: true
+- type: input
+  id: versions
+  attributes:
+    label: Versions, if known
+    description: Include Home Assistant, Manager and Mini firmware versions when relevant.
+  validations:
+    required: false
+- type: textarea
+  id: steps
+  attributes:
+    label: Steps to reproduce
+    description: Start from the last step that worked. List the actions in order.
+  validations:
+    required: true
+- type: textarea
+  id: expected
+  attributes:
+    label: Expected result
+    description: What should have happened?
+  validations:
+    required: true
+- type: textarea
+  id: actual
+  attributes:
+    label: Actual result
+    description: What happened instead? Include only sanitized error text.
+  validations:
+    required: true
