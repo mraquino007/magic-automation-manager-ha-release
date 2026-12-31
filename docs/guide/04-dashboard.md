@@ -1,5 +1,7 @@
 # 4. Getting Started with Magic Automation Manager
 
+[Help & Support](https://github.com/mraquino007/magic-automation-manager-ha-release/issues/new/choose) · Report a bug, ask a question or request a feature on GitHub.
+
 ## 4.1 Adding the Integration
 
 Already selected **Finish** in Marketplace? Go straight to [the dashboard](#42-accessing-the-magic-home-dashboard). Use the steps below after a ZIP installation or if you dismissed the setup prompt.

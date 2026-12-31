@@ -142,7 +142,7 @@
 
 **Possible causes** — A site, hardware or software issue that requires access to the installation.
 
-**Resolution** — Contact the installer or maintainer who supplied the package. Share only the relevant notes and cropped screenshots through the agreed support channel. Remove passwords, QR codes, tokens, network identifiers and personal room names. Keep backups and raw configuration files private.
+**Resolution** — Open [Help & Support](https://github.com/mraquino007/magic-automation-manager-ha-release/issues/new/choose) and choose **Report a Bug**, **Ask a Question** or **Request a Feature**. GitHub issues are public. Remove passwords, tokens, QR codes, addresses, device identifiers and personal details. Do not attach raw logs or backups.
 
 **Expected result** — The maintainer has a reproducible report and can propose a targeted recovery step before anyone erases data or changes firmware.
 
