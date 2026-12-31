@@ -1,14 +1,18 @@
 # Magic Home · Quick Start
+
+> **New board or Mini build 1501?** Start with the [RC3 illustrated guide](https://github.com/mraquino007/magic-automation-manager-ha-release/blob/v1.0.0-rc.3/docs/guide/README.md) and [Manager 1.0.0 RC3](https://github.com/mraquino007/magic-automation-manager-ha-release/releases/tag/v1.0.0-rc.3). The [USB installer](https://magichomeautomation.github.io/) now installs build 1501. Skip flashing if your Mini already shows **Continue** or **Awaiting adoption**.
+>
+> The instructions below cover the earlier Initial Boot pilot with Manager 0.0.7 and Mini builds 803 and 1002.
+
 [Full documentation](README.md) · [Troubleshooting and recovery in Chapter 9](09-troubleshooting.md)
 
 Bring your first Home Assistant control to a Magic Box Mini. Start with one room and one lamp. Beacons are optional.
 
-> **Initial Boot** · [Manager v0.0.7](https://github.com/mraquino007/magic-automation-manager-ha-release/releases/tag/v0.0.7) supports Mini 803 (Portuguese) and 1002 (English). [Open the USB installer for a new board](https://magichomeautomation.github.io/). The Mini reports firmware 0.0.6-dev and uses a laboratory key for OTA updates. Use this combination only for the pilot. Keep an existing Mini paired and skip USB installation. This download does not update device firmware.
+> **Initial Boot** · [Manager v0.0.7](https://github.com/mraquino007/magic-automation-manager-ha-release/releases/tag/v0.0.7) supports Mini 803 (Portuguese) and 1002 (English). The Mini reports firmware 0.0.6-dev and uses a laboratory key for OTA updates. Use this combination only for the pilot. Keep an existing Mini paired and skip USB installation. This download does not update device firmware.
 
 ## 1. Prerequisites
 Use Home Assistant (HA) 2026.11 or later with administrator access and a current backup. Assign a working lamp or a [virtual test light](virtual-light.md) to a room. Connect the Mini to private 2.4 GHz Wi-Fi on the same IPv4 subnet as HA.
 
-**Starting with a bare board?** [Check the model and install the firmware](https://magichomeautomation.github.io/guide.html#board) using desktop Chrome and a USB data cable. Have your phone ready for Wi-Fi setup.
 
 ## 2. Install the Manager
 1. As an administrator, open **Settings → Marketplace → Add from link**. Review the community warning and reopen **Add from link** if needed. Paste `https://github.com/mraquino007/magic-automation-manager-ha-release` and select **Add**.

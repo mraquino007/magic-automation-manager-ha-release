@@ -1,5 +1,9 @@
 # Magic Home · Integrator Guide
 
+> **New board or Mini build 1501?** Start with the [RC3 illustrated guide](https://github.com/mraquino007/magic-automation-manager-ha-release/blob/v1.0.0-rc.3/docs/guide/README.md) and [Manager 1.0.0 RC3](https://github.com/mraquino007/magic-automation-manager-ha-release/releases/tag/v1.0.0-rc.3). The [USB installer](https://magichomeautomation.github.io/) now installs build 1501. Skip flashing if your Mini already shows **Continue** or **Awaiting adoption**.
+>
+> The instructions below cover the earlier Initial Boot pilot with Manager 0.0.7 and Mini builds 803 and 1002.
+
 **Initial Boot · Manager v0.0.7 and Mini builds 803 and 1002** — Start with a working Home Assistant installation and follow Chapters 1–6 to operate your first device. Add beacons later if useful.
 
 - [1. What is Magic Home?](01-intro.md)

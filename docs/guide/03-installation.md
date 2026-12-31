@@ -1,5 +1,9 @@
 # 3. Installing Magic Automation Manager
 
+> **New board or Mini build 1501?** Start with the [RC3 illustrated guide](https://github.com/mraquino007/magic-automation-manager-ha-release/blob/v1.0.0-rc.3/docs/guide/README.md) and [Manager 1.0.0 RC3](https://github.com/mraquino007/magic-automation-manager-ha-release/releases/tag/v1.0.0-rc.3). The [USB installer](https://magichomeautomation.github.io/) now installs build 1501. Skip flashing if your Mini already shows **Continue** or **Awaiting adoption**.
+>
+> The instructions below cover the earlier Initial Boot pilot with Manager 0.0.7 and Mini builds 803 and 1002.
+
 ## 3.1 Install from Marketplace
 
 Start with an administrator account and a current backup under **Settings → System → Backups**. Use Home Assistant 2026.11 or later and Manager v0.0.7. Earlier screenshots may show v0.0.6. For Home Assistant 2026.11 or later, use the built-in [Marketplace](https://www.home-assistant.io/integrations/marketplace/). If your installation has no Marketplace, use the [manual method](#32-manual-installation) instead. Choose one method.

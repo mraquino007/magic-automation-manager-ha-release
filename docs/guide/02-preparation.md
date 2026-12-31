@@ -1,5 +1,9 @@
 # 2. Before You Begin
 
+> **New board or Mini build 1501?** Start with the [RC3 illustrated guide](https://github.com/mraquino007/magic-automation-manager-ha-release/blob/v1.0.0-rc.3/docs/guide/README.md) and [Manager 1.0.0 RC3](https://github.com/mraquino007/magic-automation-manager-ha-release/releases/tag/v1.0.0-rc.3). The [USB installer](https://magichomeautomation.github.io/) now installs build 1501. Skip flashing if your Mini already shows **Continue** or **Awaiting adoption**.
+>
+> The instructions below cover the earlier Initial Boot pilot with Manager 0.0.7 and Mini builds 803 and 1002.
+
 ## 2.1 Home Assistant Requirements
 
 Open Home Assistant and operate one device you intend to use. Check that the physical device responds. If you have no lamp yet, [create a virtual test light](virtual-light.md) on a test installation.
@@ -22,7 +26,6 @@ If a network administrator manages the site, ask them to allow local mDNS discov
 
 Use a Mini with compatible firmware already installed. The tested board is the Waveshare ESP32-S3-Touch-AMOLED-2.16 with a 480 × 480 display, 16 MiB flash and 8 MiB PSRAM. Have a USB power cable and a phone with a QR scanner nearby.
 
-For a blank compatible board, use the [Mini web installer](https://magichomeautomation.github.io/). The installer also recognizes specific factory images. Do not erase a configured Mini. See [Chapter 8](08-management.md) for the tested builds.
 
 
 
