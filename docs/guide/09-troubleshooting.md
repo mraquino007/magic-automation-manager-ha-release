@@ -28,7 +28,7 @@
 
 ## 9.3 Discovery and Adoption Issues
 
-**The Mini is waiting for adoption but the list is empty.** Manager v0.0.7 checks the advertised IPv4 address against the enabled Home Assistant interfaces. Forwarding mDNS between VLANs and allowing HTTP alone will not make a Mini on a different subnet eligible.
+**The Mini is waiting for adoption but the list is empty.** Manager v1.0.0-rc.3 checks the advertised IPv4 address against the enabled Home Assistant interfaces. Forwarding mDNS between VLANs and allowing HTTP alone will not make a Mini on a different subnet eligible.
 
 1. Compare the Mini’s DHCP lease with **Settings → System → Network** in Home Assistant. Use the subnet prefix when comparing addresses.
 2. If the Mini joined the wrong network, wake it. Hold **Awaiting adoption** (**Aguardando adoção** on 803) for three seconds, then release. Scan the new QR code and choose a 2.4 GHz network on the Home Assistant subnet. Leave the reset control alone.
@@ -69,7 +69,7 @@
 
 ## 9.6 Indoor Location Issues
 
-**Symptom** — The Mini stays on Localizando, switches late or picks the wrong room.
+**Symptom** — The Mini stays on Finding room..., switches late or picks the wrong room.
 
 **Possible causes** — Manual selection, wrong transmitted UUID, duplicate identifiers, missing map or overlapping signals.
 

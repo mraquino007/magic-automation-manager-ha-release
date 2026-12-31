@@ -8,7 +8,7 @@ from uuid import UUID
 
 SERVICE = "_magicbox._tcp.local."
 # Exact release identifiers. Each group adds support for an earlier feature.
-DIAGNOSTIC_FIRMWARE = frozenset({"0.0.6-dev"})
+DIAGNOSTIC_FIRMWARE = frozenset({"0.0.6-dev", "1.0.0"})
 LIVE_FIRMWARE = DIAGNOSTIC_FIRMWARE | frozenset({"0.0.5-dev", "0.0.5"})
 CONTEXT_FIRMWARE = LIVE_FIRMWARE | {"0.0.4-dev"}
 PROFILE_FIRMWARE = CONTEXT_FIRMWARE | {"0.0.3-dev"}

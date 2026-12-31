@@ -31,7 +31,7 @@ If HA already lists the integration, open the existing entry. MAM supports one e
 
 Find the hat with rabbit ears in the HA sidebar. Choose **Magic Home**. On narrow screens, open the sidebar menu first. Reload the browser once if the new item is missing.
 
-![Magic Home in the HA sidebar with an empty inventory](images/home.png)
+![The Magic Home dashboard in a demonstration installation](images/qa-home.jpg)
 
 ## 4.3 Understanding the Dashboard
 

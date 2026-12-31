@@ -65,7 +65,7 @@ function discoveryRows(data, id) {
   return data.rows;
 }
 
-const PROFILE_FIRMWARE = new Set(["0.0.3-dev", "0.0.4-dev", "0.0.5-dev", "0.0.5", "0.0.6-dev"]);
+const PROFILE_FIRMWARE = new Set(["0.0.3-dev", "0.0.4-dev", "0.0.5-dev", "0.0.5", "0.0.6-dev", "1.0.0"]);
 const ADOPTION_FIRMWARE = new Set(["0.0.2-dev", ...PROFILE_FIRMWARE]);
 
 function healthPanel(data) {
@@ -228,12 +228,91 @@ async function readDiscovery(panel, session, visit) {
   }
 }
 
+function brightnessEditor(row, save) {
+  const box = node("details", "brightness");
+  const summary = node("summary");
+  const form = node("form");
+  const lines = node("div");
+  const status = node("p", "identifier");
+  status.setAttribute("role", "status");
+  summary.textContent = "Brightness Schedule";
+  const add = node("button", "", "Add Schedule");
+  const submit = node("button", "", "Save schedule");
+  add.type = "button";
+  submit.type = "submit";
+  function addTime(value) {
+    const line = node("div", "preset");
+    function field(title, type, initial) {
+      const label = node("label", "", title);
+      const input = node("input");
+      input.type = type;
+      input.required = true;
+      input.value = initial ?? "";
+      label.append(input);
+      line.append(label);
+      return input;
+    }
+    const start = field("From", "time", value?.start);
+    field("To", "time", value?.end);
+    const level = field("Brightness (%)", "number", value?.percent);
+    level.min = "1";
+    level.max = "100";
+    level.step = "1";
+    const remove = node("button", "", "Remove");
+    remove.type = "button";
+    remove.onclick = () => { line.remove(); status.textContent = "Unsaved changes"; };
+    line.append(remove);
+    lines.append(line);
+    if (!value) start.focus();
+  }
+  row.dimmer.rows.forEach(addTime);
+  add.onclick = () => { addTime(); status.textContent = "Unsaved changes"; };
+  form.oninput = () => { status.textContent = "Unsaved changes"; };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (submit.disabled || !form.reportValidity()) return;
+    const rows = Array.from(lines.children, line => {
+      const [start, end, level] = line.querySelectorAll("input");
+      return {start: start.value, end: end.value, percent: level.valueAsNumber};
+    });
+    const busy = new Set();
+    const minute = clock => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3));
+    for (const row of rows) {
+      let i = minute(row.start);
+      do {
+        if (busy.has(i)) {
+          status.textContent = "Time ranges overlap. Check From and To.";
+          return;
+        }
+        busy.add(i);
+        i = (i + 1) % 1440;
+      } while (i !== minute(row.end));
+    }
+    for (const field of form.elements) field.disabled = true;
+    status.textContent = "Saving…";
+    try {
+      row.dimmer = await save(rows);
+      lines.replaceChildren();
+      row.dimmer.rows.forEach(addTime);
+      status.textContent = rows.length ? "Schedule saved." : "Light default restored.";
+    } catch {
+      status.textContent = "Save not confirmed. Reopen Areas and check the schedule.";
+    } finally {
+      for (const field of form.elements) field.disabled = false;
+    }
+  };
+  form.append(node("p", "identifier", "Tap ON to use the scheduled brightness. Drag to override. Times follow Home Assistant local time. Ranges can cross midnight. Matching times cover 24 hours. Outside a range, ON uses the light default."),
+    lines, add, submit, status);
+  box.append(summary, form);
+  return box;
+}
+
 function areaLabel(count) {
   return count === 1 ? "area" : "areas";
 }
 
 function climateLabel(count) {
-  return count === 1 ? "climate entity" : "climate entities";
+  return count === 1 ? "entity" : "entities";
 }
 
 function validateSnapshot(snapshot, id) {
@@ -482,7 +561,17 @@ template.innerHTML = `
     .managed-box .group-title { overflow-wrap: anywhere; flex-basis: 7rem; }
     .managed-box .count { font-size: .875rem; color: var(--muted); }
     .box-body { display: grid; gap: .8rem; padding: 0 1rem 1rem; }
-    #lighting h3 { margin: 1rem 0 .5rem; }
+    .area-filters { display:flex; flex-wrap:wrap; gap:.4rem 1rem; margin:0 1rem .5rem; }
+    .area-filters label { display:flex; gap:.4rem; align-items:center; min-height:2.5rem; cursor:pointer; }
+    .area-filters input { width:1.1rem; height:1.1rem; accent-color:var(--primary-color,#6346b3); margin:0; }
+    .brightness { flex:1 0 100%; border:none; background:transparent; min-width:0; }
+    .brightness summary { cursor:pointer; padding:.4rem 0; color:var(--primary-color,#6441aa); }
+    .brightness .preset { display:flex; align-items:end; gap:.55rem; flex-wrap:wrap; padding:.8rem 0; border-bottom:1px solid var(--line); }
+    .preset label { display:grid; font-size:.85rem; gap:.25rem; flex:1 1 7rem; min-width:0; }
+    .brightness input { min-width:0; width:100%; font-size:1rem; color:inherit; background:transparent; padding:.45rem; min-height:2.65rem; border:1px solid var(--line); border-radius:.5rem; }
+    .brightness button { padding:.6rem; margin:.5rem .4rem 0 0; color:var(--primary-color,#6441aa); }
+    .brightness button[type=submit] { background:var(--violet); color:#21183c; border-radius:.6rem; }
+    .brightness p { font:inherit; font-size:.88rem; color:var(--muted); }
     .mini-health { flex: 1 0 100%; border-top: 1px solid var(--line); padding-top: .75rem; }
     .health-title { font-size: .9rem; }
     .health-note { margin-top: .35rem; font-size: .875rem; }
@@ -514,7 +603,7 @@ template.innerHTML = `
       border-bottom: 2px solid currentColor;
       transform: rotate(-45deg);
     }
-    details[open] summary::before { transform: rotate(45deg); }
+    details[open] > summary::before { transform: rotate(45deg); }
     .group-title { flex: 1; min-width: 0; font-weight: 600; }
     .floor { display: block; font-weight: 400; }
     .count { flex: none; font-weight: 500; }
@@ -610,9 +699,8 @@ template.innerHTML = `
         <div id="inventory" hidden>
           <div class="totals"><span><strong id="area-count"></strong> <span id="area-label">areas</span></span><span><strong id="climate-count"></strong> <span id="climate-label">climate entities</span></span></div>
           <div id="groups"></div>
-          <button type="button" id="lightingOpen">View lighting by area</button>
-          <section id="lighting" aria-label="Lighting by area" aria-live="polite"></section>
-          <div class="card empty" id="empty-inventory" hidden><h3>No areas or climate entities</h3><p>Home Assistant has no inventory to show yet.</p></div>
+          <div id="lighting" role="status"></div>
+          <div class="card empty" id="empty-inventory" hidden><h3>No areas or entities</h3><p>Home Assistant has no inventory to show yet.</p></div>
         </div>
       </section>
         <div id="reservations"></div>
@@ -653,7 +741,6 @@ class MagicHome extends HTMLElement {
     this._retry = null;
     this._ui["boxes-tab"].addEventListener("click", () => this._select("boxes"));
     this._ui["areas-tab"].addEventListener("click", () => this._select("areas"));
-    this._ui.lightingOpen?.addEventListener("click", () => this._lightingInventory());
     this._ui.historyOpen?.addEventListener("click", () => this._history());
     this._ui.retry.addEventListener("click", () => {
       const retry = this._retry;
@@ -732,7 +819,7 @@ class MagicHome extends HTMLElement {
   }
 
   _firmwareActions(row, {current, session, actions, status, list, refresh, cancel, button, request}) {
-      if (row.firmware === "0.0.6-dev") actions.append(button("Firmware", async () => {
+      if (["0.0.6-dev", "1.0.0"].includes(row.firmware)) actions.append(button("Firmware", async () => {
         if (!current() || session.boxBusy) return;
         list.hidden = true;
         session.boxBusy = true;
@@ -968,7 +1055,7 @@ class MagicHome extends HTMLElement {
               });
               const info = node("span", "entity");
               info.append(node("strong", "", (index >= 0 ? (index+1) + ". " : "") + control.name),
-                node("small", "identifier", control.entity_id));
+                node("small", "identifier", control.entity_id + (control.domain === "light" && control.actions === 7 ? " · Dimmer" : "")));
               if (!control.enabled) info.append(node("small", "", "Unavailable or incompatible"));
               label.append(box, info);
               line.append(label);
@@ -1137,34 +1224,32 @@ class MagicHome extends HTMLElement {
       session.subscribed && session.connection.connected && this._section === "areas" &&
       !document.hidden && this._visit === visit && this._lightingRequest === id;
     if (!active()) return;
-    host.replaceChildren(node("p", "", "Loading lighting…"));
     try {
       const data = await session.connection.sendMessagePromise({
         type: DOMAIN + "/lighting/list", transaction_id: id
       });
       if (!active()) return;
       if (data?.transaction_id !== id || !Array.isArray(data.rows)) throw new Error();
-      host.replaceChildren(node("p", "identifier", data.rows.length ?
-        "Available outputs only. No permissions are granted here." : "No eligible lighting outputs."));
-      let area, list;
-      for (const row of data.rows) {
-        if (area !== row.area_id) {
-          area = row.area_id;
-          list = node("ul", "card rows");
-          host.append(node("h3", "", row.area), list);
-        }
-        const item = node("li", "row");
-        const entity = node("div", "entity", row.name);
-        entity.append(node("span", "identifier", row.entity_id));
-        item.append(entity, node("span", "identifier", row.requires_designation ?
-          "Switch · Requires lighting designation" : "Light"));
-        list.append(item);
-      }
+      host.replaceChildren();
+      return data.rows;
     } catch (error) {
       if (!active()) return;
       if (denied(error)) this._deny(id);
-      else host.replaceChildren(node("p", "", "Lighting unavailable. Try again."));
+      else host.replaceChildren(node("p", "", "Lighting unavailable. Reopen Areas to retry."));
     }
+  }
+
+  async _saveBrightness(row, rows, session) {
+    const active = () => session && this._active(session) && session.subscribed &&
+      session.connection.connected && this._section === "areas" && !document.hidden;
+    if (!active()) throw new Error();
+    const tx = transactionId();
+    const result = await session.connection.sendMessagePromise({
+      type: DOMAIN + "/lighting/presets", transaction_id: tx, entity_id: row.entity_id,
+      stamp: row.dimmer.stamp, rows
+    });
+    if (!active() || result?.transaction_id !== tx || !Array.isArray(result.dimmer?.rows)) throw new Error();
+    return result.dimmer;
   }
 
   async _history() {
@@ -1796,8 +1881,10 @@ class MagicHome extends HTMLElement {
         transaction_id: id,
       });
       if (!this._active(session) || session.pending) return;
-      const count = validateSnapshot(snapshot, id);
-      this._renderInventory(snapshot, count);
+      const climates = validateSnapshot(snapshot, id);
+      const lights = this._section === "areas" ? await this._lightingInventory() : [];
+      if (!this._active(session) || session.pending) return;
+      const count = this._renderInventory(snapshot, climates, lights);
       if (session.context) this._paintContext(session);
       if (session.inventoryLoaded) this._readContext(session);
       session.inventoryLoaded = true;
@@ -2065,36 +2152,92 @@ _contextStatus(text, retry = false) {
     }
   }
 
-  _renderInventory(snapshot, count) {
+  _renderInventory(snapshot, count, lights = []) {
+    const outputs = new Map();
+    for (const row of lights) {
+      if (!["light", "switch"].includes(row.domain)) continue;
+      if (!outputs.has(row.area_id)) outputs.set(row.area_id, []);
+      outputs.get(row.area_id).push(row);
+    }
     this._rememberGroups();
     const focused = this.shadowRoot.activeElement;
     const hadGroupFocus = this._ui.groups.contains(focused);
     const next = new Map();
     const update = (key, name, floor, rows) => {
+      const extra = outputs.get(key) || [];
+      rows = [...rows, ...extra];
+      count += extra.length;
       let group = this._groups.get(key);
       if (!group) {
         group = node("details");
         group.open = this._expanded.has(key);
         const summary = node("summary");
         summary.append(node("span", "group-title"), node("span", "count"));
-        group.append(summary, node("ul", "rows"));
+        group.append(summary);
+        if (key !== UNASSIGNED) {
+          const filters = node("div", "area-filters");
+          filters.setAttribute("role", "group");
+          filters.setAttribute("aria-label", "Filter visible entities");
+          for (const type of ["Climate", "Light", "Switch"]) {
+            const label = node("label");
+            const input = node("input");
+            input.type = "checkbox";
+            input.checked = true;
+            input.value = type.toLowerCase();
+            input.addEventListener("change", () => group.filterRows());
+            label.append(input, type);
+            filters.append(label);
+          }
+          group.append(filters);
+        }
+        group.append(node("ul", "rows"));
       }
       const title = group.querySelector(".group-title");
       title.textContent = name;
       if (floor) title.append(node("span", "floor", floor));
       const badge = group.querySelector(".count");
-      badge.textContent = String(rows.length);
-      badge.setAttribute("aria-label", `${rows.length} ${climateLabel(rows.length)}`);
+      const list = group.querySelector(".rows");
+      const previous = new Map(Array.from(list.children, item => [item.dataset.entity, item]));
       const content = document.createDocumentFragment();
-      if (!rows.length) content.append(node("li", "no-rows", "No climate entities"));
       for (const row of rows) {
+        const old = previous.get(row.entity_id);
+        const identity = JSON.stringify([row.name, row.domain, row.dimmer?.stamp]);
+        if (old && old.identity === identity) {
+          content.append(old);
+          continue;
+        }
         const item = node("li", "row");
+        item.identity = identity;
+        item.dataset.entity = row.entity_id;
+        item.dataset.domain = row.domain;
         const entity = node("div", "entity", label(row.name, row.entity_id));
         entity.append(node("span", "identifier", row.entity_id));
-        item.append(entity, node("span", "domain", row.domain));
+        const kind = row.requires_designation ? "Switch · Requires lighting designation" :
+          row.dimmer ? "Light · Dimmer" : row.domain === "light" ? "Light" : "Climate";
+        item.append(entity, node("span", "domain", kind));
+        if (row.dimmer) {
+          const session = this._session;
+          const editor = brightnessEditor(row, values => this._saveBrightness(row, values, session));
+          editor.open = !!old?.querySelector(".brightness")?.open;
+          item.append(editor);
+        }
         content.append(item);
       }
-      group.querySelector(".rows").replaceChildren(content);
+      const empty = node("li", "no-rows", rows.length ? "No entities match these filters." : "No supported entities");
+      content.append(empty);
+      list.replaceChildren(content);
+      group.filterRows = () => {
+        const hidden = new Set(Array.from(group.querySelectorAll(".area-filters input:not(:checked)"), el => el.value));
+        let shown = 0;
+        for (const item of list.querySelectorAll(".row")) {
+          item.hidden = hidden.has(item.dataset.domain);
+          if (!item.hidden) shown++;
+        }
+        empty.hidden = shown > 0;
+        badge.textContent = shown === rows.length ? String(shown) : shown + " / " + rows.length;
+        badge.setAttribute("aria-label", shown + " visible of " + rows.length);
+      };
+      group.filterRows();
       next.set(key, group);
     };
     for (const area of snapshot.areas) {
@@ -2123,6 +2266,7 @@ _contextStatus(text, retry = false) {
       const target = focused.isConnected ? focused : this._ui["areas-tab"];
       target.focus({ preventScroll: true });
     }
+    return count;
   }
 }
 

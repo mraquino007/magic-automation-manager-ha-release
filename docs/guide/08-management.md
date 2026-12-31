@@ -10,7 +10,7 @@ The tested Mini allows 16 rooms, 8 controls per room and 32 controls in total. L
 
 Open the device card. Check **Adopted · Online**, battery, charging and Wi-Fi. Compare the selected room and Manual or AUTO mode with the device in your hand.
 
-![Expanded card with matching revisions and example readings](images/status.png)
+![Expanded card with matching revisions and example readings](images/qa-applied.jpg)
 
 ## 8.3 Understanding Device Diagnostics
 
@@ -34,12 +34,14 @@ After replacing an entity, verify the new ID, test it in HA and select it explic
 
 An over-the-air firmware update replaces the application over Wi-Fi. Routine changes to rooms, controls and their order use **Publish**. They do not require a firmware update.
 
-The tested Mini builds below all display **0.0.6-dev**. Ask the maintainer to verify the exact build, firmware image and storage layout before any update.
+Mini build 1501 displays **1.0.0** and trusts the production OTA key. This Manager package ships with no authorized OTA downloads. Keep configured devices paired. Never erase a device to update it.
+
+The following older builds display **0.0.6-dev**. Ask the maintainer to verify the exact build, firmware image and storage layout before any update.
 - **704** — unified controls work. The old update receiver cannot service a unified profile. Arrange compatible USB service.
 - **801** — factory layout with USB updates only.
 - **802** — dual-slot receiver tested with a signed update to **803** through MAM.
 - **803** — verified working image after the recovery test. Keep this installation if already configured.
-- **1002** — English interface. Manager v0.0.7 supports both generations. No OTA package is included.
+- **1002** — English pilot interface. Manager v1.0.0-rc.3 retains support for 803 and 1002. No OTA package is included.
 
 The unified editor has no general firmware upload button. Arrange service with the maintainer. Check the target Mini, signed package and recovery plan before administrator confirmation. Keep power and Wi-Fi stable through restart.
 
@@ -53,7 +55,7 @@ Open **Update history**. Match the device, time and result to the planned update
 
 Use **Remove** when the owner wants to retire or reassign a controller. Confirm the physical device before proceeding. To change just one control, edit the selection instead.
 1. Keep the intended Mini online. Expand its card and select **Remove**. Read and confirm the removal prompt.
-2. MAM revokes access and requests that the Mini erase its binding and Wi-Fi credentials. Wait for the welcome screen with **Continue** or **Continuar**.
+2. MAM revokes access and requests that the Mini erase its binding and Wi-Fi credentials. Wait for the welcome screen with **Continue**.
 3. If the Mini was offline, local revocation cannot confirm physical erasure. Keep the device with you and follow 8.9.
 
 > **Protect the other controllers.** Deleting the entire HA integration removes Manager bindings, context and audit data. Release individual Minis before retiring the integration.
@@ -62,11 +64,11 @@ Use **Remove** when the owner wants to retire or reassign a controller. Confirm 
 
 A reset erases the Mini's saved network and adoption credentials. Use it only with the owner's approval. Restarting the Mini or charging a flat battery does not require this step.
 1. Wake the screen. Hold the hat on the welcome screen or the upper-left corner on the main control screen for five seconds. Release when the confirmation appears.
-2. Tap **Cancelar** to stop. To proceed, wait three seconds for **Apagar e reiniciar** (Erase and restart) to become available. Tap it once.
+2. Tap **Cancel** to stop. To proceed, wait three seconds for **Erase and restart** to become available. Tap it once.
 
 ![Reset confirmation after the delay](images/reset-ready.png) ![Welcome screen after reset](images/welcome.png)
 
 
-3. Keep power connected. Verify **Continue** or **Continuar** on the device. Only then choose **Confirm reset** if MAM offers it. To reassign the Mini, start again at [Chapter 5](05-adoption.md).
+3. Keep power connected. Verify **Continue** on the device. Only then choose **Confirm reset** if MAM offers it. To reassign the Mini, start again at [Chapter 5](05-adoption.md).
 
 [Previous](07-location.md) · [Contents](README.md) · [Next](09-troubleshooting.md)

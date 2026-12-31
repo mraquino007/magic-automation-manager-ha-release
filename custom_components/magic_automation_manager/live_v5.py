@@ -4,6 +4,7 @@ import re
 import secrets
 import time
 
+from . import dimmer
 from . import adoption_wire as wire, timer_control
 from .configuration import encode
 from .control_profile import actions, climate_entity, current_entry, require
@@ -51,6 +52,12 @@ def reading(hass, mapping, control):
     state = hass.states.get(entry.entity_id)
     if control["kind"] != "climate":
         mode = 1 if state.state == "off" else 2
+        if control["kind"] == "light" and control["actions"] == 7:
+            level = dimmer.level(state)
+            if level is not None:
+                values = {"preset": dimmer.preset(hass, entry) if mode == 1 else None,
+                          "raw": state.attributes.get("brightness") if mode == 2 else None}
+                return [key, mode, mode | 4, 0, level] + [0]*5, values, None
         return [key, mode, mode] + [0]*7, {}, None
     if state.state not in MODES:
         return [key] + [0]*9, {}, None
@@ -89,12 +96,25 @@ async def dispatch(hass, control, pin, offer, op):
         return await timer_control.dispatch(hass, timer, minutes)
     domain = control["kind"]
     entity = pin["entity"]
+    if domain == "light" and bits & 4 and control["actions"] == 7:
+        if re.fullmatch(r"brightness:(?:[1-9][0-9]?|100)", op):
+            target = int(op[11:])
+        elif op == "power_on" and bits & 1:
+            target = values.get("preset")
+        else:
+            target = None
+        if target is not None:
+            await hass.services.async_call("light", "turn_on",
+                                           {"entity_id": entity, "brightness_pct": target}, blocking=True)
+            return True
     if op in ("power_on", "power_off") and bits & (1 if op == "power_on" else 2):
         if domain != "climate":
             await hass.services.async_call(domain, "turn_on" if op == "power_on" else "turn_off",
                                            {"entity_id":entity}, blocking=True)
             return True
         call = climate_call(entity, op, values)
+    elif domain != "climate":
+        return False
     elif bits & 4 and re.fullmatch("temperature:[1-9][0-9]{0,3}", op):
         call = climate_call(entity, "temperature", values, int(op[12:]))
     elif bits & 8 and op.startswith("fan:"):

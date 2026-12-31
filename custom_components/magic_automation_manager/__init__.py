@@ -14,6 +14,7 @@ from homeassistant.loader import async_get_integration
 from .audit import store as audit_store
 from .adoption import Adoption, binding_store
 from .const import DOMAIN
+from . import dimmer
 from .context_store import Context, async_initialize_context, make_store
 from .discovery import Discovery
 from .log import log, new_id
@@ -245,6 +246,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             ctx.available = False
             log(_LOGGER, logging.ERROR, transaction_id, _COMPONENT,
                 f"Context unavailable ({_exception_class(error)})")
+        book = state["dimmers"] = dimmer.Presets(hass, entry.entry_id)
+        try:
+            await book.load()
+        except Exception:
+            _LOGGER.warning("Brightness schedules unavailable")
         adoption = state["adoption"] = Adoption(hass, entry.entry_id)
         try:
             await adoption.load()
@@ -334,6 +340,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     state["cleanup_pending"] = True
     failure = "Discovery shutdown failed"
     try:
+        if book := state.pop("dimmers", None):
+            async with book.lock:
+                book.ready = False
         await live_climate.stop(state)
         if (adoption := state.pop("adoption", None)) is not None:
             await adoption.close()
@@ -394,6 +403,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Remove only this installation's context after permanent removal."""
+    await dimmer.storage(hass, entry.entry_id).async_remove()
     await audit_store(hass, entry.entry_id).async_remove()
     await binding_store(hass, entry.entry_id).async_remove()
     await make_store(hass, entry.entry_id).async_remove()

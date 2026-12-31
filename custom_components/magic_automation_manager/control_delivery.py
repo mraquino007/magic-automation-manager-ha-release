@@ -109,7 +109,7 @@ async def operate(hass, state, secret, msg, authorized, inventory, audit):
                 hardware = BUILDS.get((item.firmware, info["build"], info["elf"]))
             except (ValueError, OSError, KeyError, TypeError):
                 await guard()
-        english = bool(hardware and info["build"] in (1001, 1002))
+        english = bool(hardware and info["build"] in (1001, 1002, 1301, 1405, 1406, 1407, 1501))
         status = await call("pub-status", {}) if hardware else None
         limits = limits_for(status, hardware) if status else None
         if limits:
@@ -120,7 +120,7 @@ async def operate(hass, state, secret, msg, authorized, inventory, audit):
         await guard()
 
         def review():
-            return editor(hass, state, product, secret, target, inventory, files, status)
+            return editor(hass, state, product, secret, target, inventory, files, status, dimming=bool(hardware and info["build"] in (1301, 1405, 1406, 1407, 1501)))
 
         if op == "editor":
             view, _ = review()

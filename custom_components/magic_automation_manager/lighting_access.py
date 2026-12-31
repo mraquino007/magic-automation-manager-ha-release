@@ -5,6 +5,7 @@ import hmac
 from homeassistant.helpers import area_registry as ar, entity_registry as er
 
 from . import lighting
+from .discovery_contract import DIAGNOSTIC_FIRMWARE
 from .adoption import _selected, ambiguous
 from .configuration import encode, room_areas
 
@@ -16,7 +17,7 @@ def _choices(hass, state, product, record, inventory):
     if (not layout or layout["phase"] == "failed" or not monitor or monitor.failure
             or not monitor.sample or not monitor.sample["wifi"]
             or hass.loop.time() - monitor.received >= 20
-            or monitor.firmware != "0.0.6-dev"
+            or monitor.firmware not in DIAGNOSTIC_FIRMWARE
             or monitor.sample["revision"] != layout["revision"]
             or monitor.sample["sha256"] != layout["sha256"]
             or not state.get("discovery") or not state["context"].available

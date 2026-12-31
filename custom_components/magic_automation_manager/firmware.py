@@ -6,9 +6,28 @@ from pathlib import Path
 import re
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
-from . import adoption_wire
+from . import adoption_wire, ota_trust
+from .discovery_contract import DIAGNOSTIC_FIRMWARE
 from .adoption import _selected, ambiguous
 from .ota_trust import PUBLIC
+
+
+def verify_release(key, line, data):
+    """Production packages must match an independently approved exact artifact."""
+    if ota_trust.PRODUCTION_PIN is None:
+        return
+    fingerprint = hashlib.sha256(key.public_bytes(
+        serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo
+    )).hexdigest()
+    digest = hashlib.sha256(line)
+    digest.update(data)
+    if (not isinstance(key, ec.EllipticCurvePublicKey) or not isinstance(key.curve, ec.SECP256R1)
+            or fingerprint != ota_trust.PRODUCTION_PIN
+            or fingerprint == "15e7572ee0c0105da808c09e33ff3d8784ea55b52d1e09619d816b58317e2c77"
+            or not line.startswith(b"mini1u35:")
+            or digest.hexdigest() not in ota_trust.APPROVED_PACKAGES
+            or PUBLIC not in data):
+        raise ValueError("Unapproved production package")
 
 
 def package(root):
@@ -20,6 +39,7 @@ def package(root):
         raise ValueError("Invalid package")
     manifest, build, size, digest, elf, signature = match.groups()
     key = serialization.load_pem_public_key(PUBLIC)
+    verify_release(key, line, data)
     key.verify(bytes.fromhex(signature.decode()), manifest, ec.ECDSA(hashes.SHA256()))
     if (len(data) != int(size) or hashlib.sha256(data).hexdigest() != digest.decode()
             or data[176:208].hex() != elf.decode() or data[0] != 233 or data[12:14] != b'\x09\x00'
@@ -42,6 +62,19 @@ def eligible(status, build):
     return status["build"] < build and status["battery"] >= 10
 
 
+def production_route(status, candidate):
+    """Only a confirmed production source may install the next approved build."""
+    if ota_trust.PRODUCTION_PIN is not None:
+        routes = {
+            1406: ((1405, 0), (1406, 1)),
+            1407: ((1406, 1), (1407, 0)),
+            # Upgrade from QA slot A. A fresh USB installation also runs in A.
+            1501: ((1407, 0), (1501, 0), (1501, 1)),
+        }
+        if (status["build"], status["slot"]) not in routes.get(candidate, ()):
+            raise ValueError("Unsupported production route")
+
+
 def profile_stamp(product, record, manifest, candidate, image_elf):
     from .control_profile import BUILDS, validate_mapping
 
@@ -53,7 +86,9 @@ def profile_stamp(product, record, manifest, candidate, image_elf):
     mapping = record["unified"]
     validate_mapping(product, record, mapping)
     layout = record["layout"]
-    if (candidate not in (803, 1001, 1002) or BUILDS.get(("0.0.6-dev", candidate, image_elf)) != mapping["hardware"]
+    target_version = "1.0.0" if candidate == 1501 else "0.0.6-dev"
+    allowed = (1406, 1407, 1501) if ota_trust.PRODUCTION_PIN is not None else (803, 1001, 1002)
+    if (candidate not in allowed or BUILDS.get((target_version, candidate, image_elf)) != mapping["hardware"]
             or layout["phase"] != "applied" or layout["revision"] != mapping["profile"]["revision"]
             or layout["sha256"] != mapping["sha256"]):
         raise ValueError("Incompatible image or profile")
@@ -65,7 +100,8 @@ def check_profile(record, version, status, publication):
     from .control_delivery import limits_for, matches
 
     hardware = record["unified"]["hardware"]
-    if (status["build"] not in (802, 803, 1001, 1002)
+    sources = (1405, 1406, 1407, 1501) if ota_trust.PRODUCTION_PIN is not None else (802, 803, 1001, 1002)
+    if (status["build"] not in sources
             or BUILDS.get((version, status["build"], status["elf"])) != hardware
             or limits_for(publication, hardware) != PROFILES[hardware]
             or publication["phase"] != "active" or publication["epoch"] != publication["active"]
@@ -97,7 +133,7 @@ async def update(hass, state, secret, msg, authorized, audit):
             await check()
             rows = discovery.snapshot()
             item = _selected(rows, product)
-            if item.firmware != "0.0.6-dev" or not item.owned or ambiguous(rows, item):
+            if item.firmware not in DIAGNOSTIC_FIRMWARE or not item.owned or ambiguous(rows, item):
                 raise ValueError("Unsupported device")
             await discovery.validate_route(item)
             code, status, pin = await hass.async_add_executor_job(
@@ -105,6 +141,7 @@ async def update(hass, state, secret, msg, authorized, audit):
             if code != 200 or pin != record["pin"]:
                 raise ValueError("Update unavailable")
             validate(status)
+            production_route(status, build)
             await check()
             if binding:
                 code, pub, pin = await hass.async_add_executor_job(

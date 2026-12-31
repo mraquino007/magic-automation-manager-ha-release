@@ -1,6 +1,8 @@
 # Magic Home · Integrator Guide
 
-**Initial Boot · Manager v0.0.7 and Mini builds 803 and 1002** — Start with a working Home Assistant installation and follow Chapters 1–6 to operate your first device. Add beacons later if useful.
+> **Public release candidate · RC3** — For testing with Mini build 1501. Firmware OTA is unavailable. Back up Home Assistant before installation.
+
+**Manager v1.0.0-rc.3 and Mini 1.0.0 (build 1501)** — Start with a working Home Assistant installation and follow Chapters 1–6 to operate your first device. Add beacons later if useful.
 
 - [1. What is Magic Home?](01-intro.md)
 - [2. Before You Begin](02-preparation.md)
@@ -12,6 +14,6 @@
 - [8. Managing Your Magic Boxes](08-management.md)
 - [9. Troubleshooting and Recovery](09-troubleshooting.md)
 
-**Illustrations.** The manual installation screens show the shared HA setup steps on an isolated Core 2026.12.2 installation using the earlier package. The adoption, status and publishing screens use the Sprint 008 panel with sample data. Mini screens are firmware simulator renders with Portuguese labels. Colors and room names can vary.
+**Illustrations.** Earlier English QA screens and Mini simulator images show the steps. Check the version in the text. Scan only the QR code on your device. Sample rooms and controls may differ.
 
 [Quick Start](Quick-Start.md)

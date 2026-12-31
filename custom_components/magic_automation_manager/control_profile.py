@@ -5,13 +5,19 @@ import re
 from homeassistant.components.climate.const import DATA_COMPONENT, ClimateEntityFeature
 from homeassistant.helpers import entity_registry as er
 
-from . import lighting, publication, timer_control, unified
+from . import dimmer, lighting, publication, timer_control, unified
 from .configuration import digest, encode
-from .temperature import supports, supported_modes
+from .temperature import adjacent, supports, supported_modes, tenths
 
 # Build identity (discovery version, signed build number, ELF digest) -> qualified profile.
 # The DEV 802, 803, 1001 and 1002 builds are dual-slot images only.
 BUILDS = {
+    ("1.0.0", 1501, "8687902b132ecfcd9b3c2d7572b98aa2ac65dd7a332a06541de813c311ea9d44"): "mini-s3-v1",
+    # Production-key QA images. OTA permissions are checked separately.
+    ("0.0.6-dev", 1405, "19da010fac0d0bfeff235ad83a537b5747b6562400f0575087bfb3efbc18156f"): "mini-s3-v1",
+    ("0.0.6-dev", 1407, "194d969037f0609d04b9be28e9d39bdbe94e3e14d5a95ddab539f689eece496f"): "mini-s3-v1",
+    ("0.0.6-dev", 1406, "e50155d9762f9d078d00d23d293108d669ab2820a693af44f296ce1da3a2874a"): "mini-s3-v1",
+    ("0.0.6-dev", 1301, "eb8779ec1072718daed4ebf50a7ffcd1618bbc66ee5f70c65af113e01b5afc1a"): "mini-s3-v1",
     # Factory USB build, eligible for profile publication only.
     ("0.0.6-dev", 801, "2e58a3c172ad5bec2dd568148d8d836bf922f99cd44c206bf66052d01e925800"): "mini-s3-v1",
     ("0.0.6-dev", 802, "199feeab4cec6fca1aeb23ca00becba890a87c771eb6a075fc501ed7751146e8"): "mini-s3-v1",
@@ -53,6 +59,24 @@ def climate_entity(hass, entity_id):
     return component.get_entity(entity_id) if component else None
 
 
+def qualify_climate(hass, entry, pin):
+    """Bind a new same-unit thermostat only after checking the HA and native grids."""
+    if entry.platform == "smartir" or "qualified" in pin:
+        return
+    state = hass.states.get(entry.entity_id)
+    unit = hass.config.units.temperature_unit
+    entity = climate_entity(hass, entry.entity_id)
+    if (not state or state.state not in ("off", "cool") or unit not in ("°C", "°F")
+            or getattr(entity, "native_temperature_unit", None) != unit
+            or state.attributes.get("temperature_unit", unit) != unit):
+        return
+    # Validate the target grid even while off. This probe never dispatches a service.
+    probe = dict(mode=2, grant=1, temp=tenths(state.attributes.get("temperature")))
+    adjacent(probe, state.attributes, unit, entity)
+    if probe["dn"] or probe["up"]:
+        pin["auto_unit"] = unit
+
+
 def actions(hass, entry, pin):
     entity = entry.entity_id
     domain = entity.split(".")[0]
@@ -71,6 +95,9 @@ def actions(hass, entry, pin):
     native = getattr(climate_entity(hass, entity), "native_temperature_unit", None)
     if entry.platform == "smartir":
         if unit != "°C" or native not in (None, "°C"):
+            return 0
+    elif "auto_unit" in pin:
+        if unit != native or unit != pin["auto_unit"]:
             return 0
     elif not pin.get("qualified") or native != pin["qualified"]:
         return 0
@@ -112,7 +139,7 @@ def migrate(hass, record, entry, key, files):
     return links
 
 
-def editor(hass, state, product, secret, target, inventory, files, device):
+def editor(hass, state, product, secret, target, inventory, files, device, *, dimming=False):
     record = state["adoption"].records[product]
     ctx = state["context"]
     require(ctx.available and not ctx.closed)
@@ -140,7 +167,11 @@ def editor(hass, state, product, secret, target, inventory, files, device):
                 pin.update({k:saved[k] for k in ("timer","qualified") if k in saved})
             elif row["domain"] == "climate" and not old:
                 pin.update(migrate(hass, record, entry, legacy, files))
+            if row["domain"] == "climate":
+                qualify_climate(hass, entry, pin)
             mask = actions(hass, entry, pin)
+            if dimming and mask == 3 and row["domain"] == "light" and dimmer.capable(hass.states.get(entry.entity_id)):
+                mask = 7
             if "timer" in pin and not mask & 48:
                 mask = 0
             row.update(actions=mask, enabled=bool(mask and text_ok(row["name"]) and not area["blocked"]))
@@ -258,7 +289,7 @@ def validate_mapping(product, record, mapping):
             mask = row["actions"]
             require(type(mask) is int and mask in (3,7,11,15,51,55,59,63))
             if row["kind"] != "climate":
-                require(mask == 3 and mapping["display"] == "lighting")
+                require((mask == 3 or (mask == 7 and row["kind"] == "light")) and mapping["display"] == "lighting")
             require(bool(mask & 48) == ("timer" in pin))
             keys.add(key)
     require(keys == pins.keys() and len(keys) <= limits["total"])

@@ -10,7 +10,7 @@ In HA, a room is an **area**. An **entity** is one controllable function, such a
 
 The illustrated installation uses Home Assistant Core 2026.12.2 in English. Menu labels may vary. Use one running HA instance and one MAM entry for this setup.
 
-> **Check the package before you begin.** Use Manager v0.0.7 with Mini 803 or 1002. The older v0.0.5 release lacks unified control publishing.
+> **Check the package before you begin.** Use Manager v1.0.0-rc.3 with Mini build 1501. The older v0.0.5 release lacks unified control publishing.
 
 ## 2.2 Network Requirements
 
@@ -28,13 +28,13 @@ For a blank compatible board, use the [Mini web installer](https://magichomeauto
 
 ## 2.4 Supported Entities and Capabilities
 
-**Lighting.** Choose a single enabled `light` or `switch` in the intended area. It must report on or off and support both actions. The Mini offers on/off. Groups and unavailable entities are excluded. Confirm what a switch actually powers before granting access.
+**Lighting.** Choose a single enabled `light` or `switch` in the intended area. It must report on or off and support both actions. The Mini offers ON/OFF and, on supported dimmable lights, brightness control. Groups and unavailable entities are excluded. Confirm what a switch actually powers before granting access.
 
 **Air conditioning.** Choose a `climate` entity that supports cooling and off. Temperature adjustment depends on valid limits, step size and unit information. Fan speed depends on the choices HA reports. Heating is outside this workflow.
 
 **Temperature units.** SmartIR profile 91800 supports Celsius only. Fahrenheit requires an integration with a verified native unit and conversion path. Changing the display preference in HA alone cannot establish that support.
 
-**Timed shutdown.** An existing link between the appliance and an HA timer can carry over. Ask the maintainer to check the timer and shutdown automation before you offer this feature. The selection screen cannot create either one.
+**Timed shutdown.** A new adoption does not create a Timer link. The public editor cannot assign one. If an existing assignment carries over, verify the timer and the Home Assistant shutdown automation before relying on timed shutoff.
 
 ### Example with a Broadlink RM4 and SmartIR
 
@@ -55,7 +55,7 @@ Ask the owner which outputs each Mini may operate. Selecting a switch grants acc
 ## 2.6 Pre-installation Checklist
 - [ ] HA opens and the target device responds to HA.
 - [ ] The area, entity ID and actual output match.
-- [ ] You have confirmed Manager v0.0.7 and Mini 803 or 1002.
+- [ ] You have confirmed Manager v1.0.0-rc.3 and Mini build 1501.
 - [ ] You have administrator access, a current restorable backup and a restart window.
 - [ ] The Mini has power. Your phone can join the site's 2.4 GHz network.
 - [ ] You know which control to test and how to restore its initial state.

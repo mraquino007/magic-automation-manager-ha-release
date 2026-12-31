@@ -1,64 +1,71 @@
-# 6. Configuring and Using Your Magic Box
+# 6. Publish your first controls
 
-## 6.1 Selecting Your Magic Box
+**Mini 1.0.0 · build 1501** · Illustrations from earlier English builds show sample devices. Follow the version numbers in this guide.
 
-Open **Magic Home → Magic Boxes**. Expand **Guest Mini** and select **Configure**. Confirm that the name above the controls matches the device in your hand.
+## 6.1 Start with a lamp
 
-## 6.2 Selecting Areas and Entities
+Open **Magic Home → Magic Boxes**, expand the Mini you just adopted and choose **Configure**. Open the room where Home Assistant lists your lamp. Room names stay in the language you used in Home Assistant.
 
-Expand **Guest room**. Check the box beside the lamp you identified in HA. If available, select the air conditioner too. Read the smaller entity ID under each name. Two controls with similar names may operate different outputs.
+Select the lamp and read its entity ID. In this example, **Test light** is `light.mam_test_light`. A lamp alone is enough. We also selected a compatible virtual air conditioner in QA.
 
-![Guest Mini with two selected controls](images/publish.png)
+![The selected Test AC and Test light with their Home Assistant entity IDs and ordering arrows](images/qa-ready.jpg)
 
-For a first test, a single device is enough. You can add other areas later. **Include room for beacon navigation** is for a mapped room with no controls. Skip that option for now.
+**Unavailable or incompatible** means you cannot select that control right now. Check its availability in Home Assistant. An air conditioner can work in Home Assistant and still need compatibility checks in the Manager. The virtual Test AC shown here used a QA-only temperature and timer configuration.
 
-## 6.3 Organizing Controls
+## 6.2 Review the selection
 
-Use the up and down arrows to put the most frequently used control first. The example opens on the air conditioner and then moves to the lamp. Check the room and control totals above the list.
+Use the arrows to put your preferred control first. Review all rooms. Publishing replaces this Mini’s entire selection and order. If an existing control is missing unexpectedly, stop and check the entity before publishing.
 
-> **Review the entire selection.** Publishing replaces this Mini's previous permissions and order. Unchecking every control removes all control access. Selecting a switch authorizes that specific output.
+![Publish, Refresh and Close below the control editor](images/qa-publish.jpg)
 
+## 6.3 Publish and verify
 
+Choose **Publish** once. Leave the Mini powered and on Wi-Fi while it restarts. Wait for **Published and synchronized** and note the revision.
 
-## 6.4 Publishing Your Configuration
-1. Review any removals. If something is missing unexpectedly, restore the entity in HA before refreshing. A refresh may discard unsaved choices.
-2. Choose **Publish** once. Keep the Mini powered and connected while it loads the configuration and restarts.
-3. Wait for **Published and synchronized** and a revision number. Reopen the card and compare **Applied revision** with **Manager revision**. Both should show the new number.
+![Manager confirms the synchronized revision](images/qa-result.jpg)
 
-This sends controls to one Mini. Its firmware stays in place. If you see only **Apply** or the revisions disagree, follow [section 9.5](09-troubleshooting.md#95-configuration-and-publishing-issues).
+The confirmation can appear before the readings update. Allow a few seconds. Compare **Applied revision** and **Manager revision** in **Current readings**. Both should match the number you just saw. If they differ, wait for reconnection and refresh the readings before trying again.
 
-## 6.5 Understanding the Magic Box Interface
+![Matching applied and Manager revisions on the physical Mini](images/qa-applied.jpg)
 
-Read the room name at the top before using a control. The line below it identifies the control or its state. The center shows the main value and the large button gives the next action. Build 1002 uses **ON** and **OFF**. On 803, **Ligar** means turn on. **Desligar** means turn off.
+## 6.4 Try the light
 
-![Manual room selection](images/manual.png) ![Automatic room selection](images/automatic.png)
+Tap once to wake the screen. With more than one published room, swipe sideways to choose the room manually. Check the room name before acting. If the air conditioner appears first, press **KEY3** to reach the lamp. Confirm the name before tapping **ON** or **OFF**. Check that the lamp and its Home Assistant state agree, then restore its original state. A virtual light changes only in software.
 
-## 6.6 Navigating Between Rooms
+![The bulb is off and ON is the next action](images/lamp-off.png) ![The bulb is lit and OFF is the next action](images/lamp-on.png)
 
-Wake the display. From the main control screen, swipe left or right to choose a room manually. **AUTO** disappears. If you only published one room, there is nowhere else to swipe.
+The word on the power button tells you what the next tap will do. Look at the bulb above it to see the current state.
 
-To try a second room, add it in Configure, keep the first room selected and publish again. Practice changing rooms without pressing any power buttons. Automatic selection comes later in Chapter 7.
+## 6.5 Change rooms and controls
 
+Swipe left or right from the main control screen to select a room. A manual choice hides **AUTO**. With just one room, stay on that screen. Swipe down on the main screen to resume automatic room selection after setting up beacons.
 
+![Manual selection in the guest room](images/manual.png) ![Automatic selection in the primary bedroom](images/automatic.png)
 
-## 6.7 Switching Controls with KEY3
+Press **KEY3** once or tap the control name below the room to advance. A long press advances once. The last control wraps to the first. With two controls, the filled dot moves between two positions. With three or more, the end dots mark the first and last. All intermediate controls share the center dot. Read the control name before sending a command.
 
-On the main screen, press the physical **KEY3** button once or tap the control name below the room. The room stays the same. Each press advances one control. After the last, you return to the first. Holding the key advances only once.
+## 6.6 Adjust cooling and fan speed
 
-With two controls, the active dot moves between two positions. With three or more, the first and last dots mark the endpoints. All intermediate controls share the middle dot. Check the name when moving between them.
+If your AC supports cooling, select it and tap **ON**. A snowflake indicates cooling. Adjust the target using **+** or **−**. Wait for the new setting to appear in HA. With an infrared unit, confirm the appliance responded too. Tap **OFF** to stop cooling.
 
-## 6.8 Operating Your Devices
+![Cooling with the target temperature](images/temperature.png) ![Fan speed choices and automatic fan mode](images/timers.png)
 
-**Lighting.** Select the lamp, check its actual state, then tap the power button once. Wait for the light and the screen to agree before doing anything else.
+While cooling, swipe up for fan speed if available. One, two and three lit blades indicate low, medium and high. **AUTO** on this page controls fan speed. **AUTO** in the top bar refers to the room. Swipe down to return one page.
 
-**Climate.** Select the air conditioner. Turn on cooling and look for **Resfriando** (Cooling). Use **+** or **−** for the target temperature. Swipe up for fan speed if available. One, two or three lit blades indicate low, medium or high. **AUTO** here means automatic fan speed.
+## 6.7 Schedule a shutdown
 
-![Fan speed choices](images/options.png) ![Timer ready to start](images/timers.png)
+Swipe up from the fan page, or directly from temperature if there is no fan page. A new adoption does not create a Timer link. The public editor cannot assign one. If an existing assignment carries over, verify the timer and the Home Assistant shutdown automation before relying on timed shutoff. Timer appears only when the selected AC has a working timer association. Confirm that its shutdown automation targets the correct unit.
 
-**Timer.** Swipe up again, or once from temperature if there is no fan page. When available, Timer opens at **01:00**. Use 30-minute steps from **00:30** to **12:00**. **Iniciar** starts the countdown. **Cancelar** stops the countdown and leaves the appliance running. Swipe down one page at a time to return.
+![Timer set to one hour before starting](images/draft.png)
 
-## 6.9 Verifying Device Responses
+Start at **01:00** or use 30-minute steps from **00:30** to **12:00**. Tap **Start** and check that the seconds decrease. **Cancel** stops the countdown without turning off the AC. The timer runs in HA. The shutdown can still happen when the Mini is offline if HA and the automation stay available.
 
-With permission, change one output, check the physical device and compare its state with HA and the Mini. Restore the original state. Infrared equipment can miss a command even when HA updates. If the actual result differs, stop and check [section 9.7](09-troubleshooting.md#97-unresponsive-controls).
+**Try a round trip.** Return to the main screen, change rooms and come back. The same timer should show the time remaining. For a mismatch, see [section 9.8](09-troubleshooting.md#98-synchronization-issues).
+
+**Image source** · The Manager examples show a physical Mini with a QA-only virtual AC. The toolbar comes from the earlier QA profile. Mini illustrations use Sprint 010 simulator data.
+
+## Adjusting brightness
+
+For a dimmable light, tap ON to use the current schedule or drag across the power button and release to set brightness directly. Move outside the button before releasing to cancel. Wait for confirmation. To edit time windows, open **Magic Home → Areas**, expand the room and light, then choose **Brightness Schedule → Add Schedule**. Set the start, end and percentage and save. A new time window applies at the next ON.
 
 [Previous](05-adoption.md) · [Contents](README.md) · [Next](07-location.md)

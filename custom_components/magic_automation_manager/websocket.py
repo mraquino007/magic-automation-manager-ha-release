@@ -1044,6 +1044,36 @@ async def _audit_list(hass, connection, msg):
 
 
 @decorators.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/lighting/presets",
+    vol.Required("transaction_id"): str,
+    vol.Required("entity_id"): str,
+    vol.Required("stamp"): str,
+    vol.Required("rows"): list,
+})
+@decorators.async_response
+async def _save_presets(hass, connection, msg):
+    tx = _validate_request(hass, connection, {k: msg[k] for k in _REQUEST_FIELDS})
+    if tx is None:
+        return
+    state = hass.data[DOMAIN]
+    session = _discovery_session(connection, state)
+
+    async def allowed():
+        return await _discovery_admin(hass, connection) and _live(hass, state, connection, session)
+
+    try:
+        result = await state["dimmers"].save(hass, msg["entity_id"], msg["stamp"], msg["rows"], allowed)
+    except Exception:
+        result = None
+    if not await allowed():
+        _deny_discovery(connection, msg["id"], tx)
+    elif result is None:
+        _send_error(connection, msg["id"], tx, "lighting_failed", "Reload lighting and check the schedule")
+    else:
+        connection.send_result(msg["id"], dict(transaction_id=tx, dimmer=result))
+
+
+@decorators.websocket_command({
     vol.Required("type"): f"{DOMAIN}/lighting/list",
     vol.Required("transaction_id"): str,
 })
@@ -1063,6 +1093,10 @@ async def _lighting_list(hass, connection, msg):
         return
     try:
         rows = lighting.inventory(hass)
+        if book := state.get("dimmers"):
+            for row in rows:
+                if view := book.describe(hass, row["entity_id"]):
+                    row["dimmer"] = view
     except Exception:
         rows = None
     if not await allowed():
@@ -1209,6 +1243,7 @@ def register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, _control_draft)
     websocket_api.async_register_command(hass, _lighting_access)
     websocket_api.async_register_command(hass, _lighting_list)
+    websocket_api.async_register_command(hass, _save_presets)
     websocket_api.async_register_command(hass, _audit_list)
     websocket_api.async_register_command(hass, _discovery_list)
     websocket_api.async_register_command(hass, _adoption_action)

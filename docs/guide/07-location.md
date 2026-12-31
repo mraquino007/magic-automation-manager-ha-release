@@ -61,6 +61,6 @@ From the main screen, swipe down to return to **AUTO**. Pause in each room and c
 
 ![A mapped room with no controls](images/empty.png)
 
-**Localizando** means the Mini is still locating a room. **Não existem controles cadastrados** means the room was found but has no controls. Swipe sideways for manual selection whenever you are unsure.
+**Finding room...** means the Mini is still locating a room. **Não existem controles cadastrados** means the room was found but has no controls. Swipe sideways for manual selection whenever you are unsure.
 
 [Previous](06-controls.md) · [Contents](README.md) · [Next](08-management.md)

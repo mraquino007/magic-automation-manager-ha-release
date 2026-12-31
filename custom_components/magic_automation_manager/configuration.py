@@ -7,7 +7,7 @@ from homeassistant.helpers import entity_registry as er
 
 from . import adoption_wire, lighting, publication
 from .adoption import _selected, ambiguous
-from .discovery_contract import CONTEXT_FIRMWARE, PROFILE_FIRMWARE
+from .discovery_contract import CONTEXT_FIRMWARE, DIAGNOSTIC_FIRMWARE, PROFILE_FIRMWARE
 
 FIRMWARE = "0.0.3-dev"
 
@@ -168,7 +168,7 @@ async def configure(hass, state, secret, msg, authorized, inventory, audit=None)
                     product, previous["revision"], rows, selected)) != previous["sha256"]:
                 phase = "changed"
         if "display" in msg:
-            if ("keys" in msg or phase != "applied" or item.firmware != "0.0.6-dev"
+            if ("keys" in msg or phase != "applied" or item.firmware not in DIAGNOSTIC_FIRMWARE
                     or not any(not rows[k].get("context_only") for k in selected)):
                 raise ValueError("An applied Climate profile is required")
 
